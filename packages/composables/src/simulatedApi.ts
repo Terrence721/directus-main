@@ -298,7 +298,10 @@ export function handleSimulatedRequest(path: string, init: RequestInit = {}): Si
 
 	if (root === 'auth') {
 		if (second === 'login') {
-			const { email, password } = (init.body ? JSON.parse(String(init.body)) : {}) as { email?: string; password?: string };
+			const { email, password } = (init.body ? JSON.parse(String(init.body)) : {}) as {
+				email?: string;
+				password?: string;
+			};
 			if (!email || !password) return error(400, 'INVALID_CREDENTIALS', 'Email and password required.');
 			if (email === DEMO_EMAIL && password === DEMO_PASSWORD) {
 				const session: Session = {
