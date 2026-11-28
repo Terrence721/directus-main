@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { resolveApiBaseUrl } from '@directus/composables';
+import { resolveApiBaseUrl, authHeaders } from '@directus/composables';
 
 const route = useRoute();
 const router = useRouter();
@@ -26,13 +26,18 @@ async function loadItem() {
 
 	try {
 		const baseUrl = resolveApiBaseUrl();
-		const resp = await fetch(`${baseUrl}/items/${collection.value}/${itemId.value}`);
+		const auth = authHeaders();
+		const resp = auth
+			? await fetch(`${baseUrl}/items/${collection.value}/${itemId.value}`, { headers: auth })
+			: await fetch(`${baseUrl}/items/${collection.value}/${itemId.value}`);
 		if (!resp.ok) throw new Error('Item not found');
 		const json = await resp.json();
 		itemData.value = json.data ?? {};
 
 		// Load fields for this collection
-		const fieldsResp = await fetch(`${baseUrl}/collections/${collection.value}`);
+		const fieldsResp = auth
+			? await fetch(`${baseUrl}/collections/${collection.value}`, { headers: auth })
+			: await fetch(`${baseUrl}/collections/${collection.value}`);
 		const fieldsJson = await fieldsResp.json();
 		fields.value = fieldsJson.data?.fields ?? [];
 	} catch (err) {
@@ -46,9 +51,10 @@ async function handleSave(field: string) {
 	saving.value = true;
 	try {
 		const baseUrl = resolveApiBaseUrl();
+		const auth = authHeaders() ?? undefined;
 		const resp = await fetch(`${baseUrl}/items/${collection.value}/${itemId.value}`, {
 			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json', ...auth },
 			body: JSON.stringify({ [field]: itemData.value[field] }),
 		});
 		if (!resp.ok) throw new Error('Failed to save');

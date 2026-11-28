@@ -3,14 +3,20 @@ import { setActivePinia, createPinia } from 'pinia';
 import { ref } from 'vue';
 import { useFileUpload } from './useFileUpload';
 
-const { useServer: mockUseServer, resolveApiBaseUrl: mockResolveApiBaseUrl } = vi.hoisted(() => ({
+const {
+	useServer: mockUseServer,
+	resolveApiBaseUrl: mockResolveApiBaseUrl,
+	authHeaders: mockAuthHeaders,
+} = vi.hoisted(() => ({
 	useServer: vi.fn(),
 	resolveApiBaseUrl: vi.fn(() => 'http://test-api.example.com'),
+	authHeaders: vi.fn(() => null),
 }));
 
 vi.mock('./useServer', () => ({
 	useServer: mockUseServer,
 	resolveApiBaseUrl: mockResolveApiBaseUrl,
+	authHeaders: mockAuthHeaders,
 }));
 
 globalThis.fetch = vi.fn();
@@ -216,8 +222,8 @@ describe('useFileUpload', () => {
 
 			expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledOnce();
 			const [, options] = vi.mocked(globalThis.fetch).mock.calls[0];
-			const formData = options.body as FormData;
-			expect(formData.get('file')?.name).toBe('custom.pdf');
+			const formData = options?.body as FormData;
+			expect((formData.get('file') as File).name).toBe('custom.pdf');
 			vi.restoreAllMocks();
 		});
 
@@ -234,8 +240,8 @@ describe('useFileUpload', () => {
 
 			expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledOnce();
 			const [, options] = vi.mocked(globalThis.fetch).mock.calls[0];
-			const formData = options.body as FormData;
-			expect(formData.get('file')?.name).toBe('myfile.doc');
+			const formData = options?.body as FormData;
+			expect((formData.get('file') as File).name).toBe('myfile.doc');
 			vi.restoreAllMocks();
 		});
 
@@ -252,7 +258,7 @@ describe('useFileUpload', () => {
 
 			expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledOnce();
 			const [, options] = vi.mocked(globalThis.fetch).mock.calls[0];
-			const formData = options.body as FormData;
+			const formData = options?.body as FormData;
 			expect(formData.has('collection')).toBe(true);
 			expect(formData.get('collection')).toBe('media');
 			vi.restoreAllMocks();
@@ -271,7 +277,7 @@ describe('useFileUpload', () => {
 
 			expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledOnce();
 			const [, options] = vi.mocked(globalThis.fetch).mock.calls[0];
-			const formData = options.body as FormData;
+			const formData = options?.body as FormData;
 			expect(formData.has('collection')).toBe(false);
 			vi.restoreAllMocks();
 		});

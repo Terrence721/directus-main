@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useAuth, useFileUpload, resolveApiBaseUrl } from '@directus/composables';
+import { useAuth, useFileUpload, resolveApiBaseUrl, authHeaders, normalizeFiles } from '@directus/composables';
 
 const { session } = useAuth();
 const { upload, progress, isUploading, uploadedFile, error } = useFileUpload();
@@ -34,15 +34,19 @@ async function refreshList() {
 	try {
 		if (!session.value?.accessToken) return;
 		const response = await fetch(`${resolveApiBaseUrl()}/files`, {
-			headers: {
-				Authorization: `Bearer ${session.value.accessToken}`,
-			},
+			// Same token as the upload; authHeaders() returns null without a session.
+			headers: authHeaders() ?? undefined,
 		});
 		if (!response.ok) throw new Error(`Failed to load files (${response.status})`);
-		const result = (await response.json()) as {
-			data: Array<{ id: string; filename: string; mimeType: string; createdAt: number }>;
-		};
-		fileList.value = result.data ?? [];
+		const result = (await response.json()) as unknown;
+		// Normalizer maps Directus' `created_on` (ISO) to `createdAt` (epoch ms) so the
+		// table's `new Date(...)` render path works for both backends.
+		fileList.value = normalizeFiles(result) as Array<{
+			id: string;
+			filename: string;
+			mimeType: string;
+			createdAt: number;
+		}>;
 	} catch (err) {
 		listError.value = err instanceof Error ? err : new Error('Unknown error');
 		fileList.value = [];

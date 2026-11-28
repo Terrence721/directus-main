@@ -1,8 +1,8 @@
 import { ref, computed } from 'vue';
-import type { CollectionInfo } from '@directus/composables';
-import { resolveApiBaseUrl } from '@directus/composables';
+import type { NormalizedCollection } from '@directus/composables';
+import { resolveApiBaseUrl, authHeaders, normalizeCollections } from '@directus/composables';
 
-interface CollectionNode extends CollectionInfo {
+interface CollectionNode extends NormalizedCollection {
 	meta?: { singleton?: boolean } | null;
 	children?: CollectionNode[];
 }
@@ -19,11 +19,16 @@ async function fetchCollections(): Promise<CollectionNode[]> {
 
 	try {
 		const baseUrl = resolveApiBaseUrl();
-		const resp = await fetch(`${baseUrl}/collections`);
+		const auth = authHeaders();
+		const resp = auth
+			? await fetch(`${baseUrl}/collections`, { headers: auth })
+			: await fetch(`${baseUrl}/collections`);
 		if (!resp.ok) throw new Error(`Failed to load collections (${resp.status})`);
-		const json = (await resp.json()) as { data: CollectionInfo[] };
+		const json = await resp.json();
 
-		const items = json.data ?? [];
+		// Normalizer accepts both the demo api/ shape and Directus' `/collections`
+		// shape (`fields[].field`, `meta.display_template`), emitting `NormalizedCollection[]`.
+		const items = normalizeCollections(json);
 		collectionsCache.value = items.map((c) => ({ ...c }) as CollectionNode);
 		return collectionsCache.value;
 	} catch (err) {

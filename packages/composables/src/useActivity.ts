@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { normalizeActivityList } from './apiCompat.js';
 import { resolveApiBaseUrl } from './useServer.js';
 
 export interface ActivityEntry {
@@ -25,8 +26,10 @@ export function useActivity(accessToken?: string | null) {
 				headers: { Authorization: `Bearer ${accessToken}` },
 			});
 			if (!resp.ok) throw new Error(`Failed to load activity: ${resp.status}`);
-			const result = (await resp.json()) as { data: ActivityEntry[] };
-			data.value = result.data ?? [];
+			const result = await resp.json();
+			// Normalizer maps Directus' activity shape (item, user, timestamp) to the app's
+			// shape (recordId, userEmail, createdAt epoch ms). Demo shape passes through.
+			data.value = normalizeActivityList(result) as unknown as ActivityEntry[];
 		} catch (err) {
 			error.value = err instanceof Error ? err : new Error('Failed to load activity');
 			data.value = [];
