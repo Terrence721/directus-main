@@ -296,6 +296,23 @@ export function handleSimulatedRequest(path: string, init: RequestInit = {}): Si
 		return respond(200, { data: pageEntries, meta });
 	}
 
+	if (root === 'search') {
+		const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+		if (!q) return respond(200, { data: [], meta: { totalCount: 0 } });
+
+		const selected = url.searchParams.getAll('collections[]');
+		const hits: Array<Record<string, unknown>> = [];
+		for (const [collectionName, rows] of Object.entries(items)) {
+			if (selected.length > 0 && !selected.includes(collectionName)) continue;
+			for (const row of rows) {
+				const matches = Object.values(row).some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
+				if (matches) hits.push({ collection: collectionName, ...row });
+			}
+		}
+		const { page: pageHits, meta } = paginate(hits, page, limit);
+		return respond(200, { data: pageHits, meta });
+	}
+
 	if (root === 'auth') {
 		if (second === 'login') {
 			const { email, password } = (init.body ? JSON.parse(String(init.body)) : {}) as {
@@ -316,23 +333,6 @@ export function handleSimulatedRequest(path: string, init: RequestInit = {}): Si
 			return error(403, 'NOT_IMPLEMENTED', 'Registration not available in demo mode.');
 		}
 		return error(404, 'NOT_FOUND', `Unknown auth root "${second}".`);
-	}
-
-	if (root === 'server' && second === 'info') {
-		const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-		if (!q) return respond(200, { data: [], meta: { totalCount: 0 } });
-
-		const selected = url.searchParams.getAll('collections[]');
-		const hits: Array<Record<string, unknown>> = [];
-		for (const [collectionName, rows] of Object.entries(items)) {
-			if (selected.length > 0 && !selected.includes(collectionName)) continue;
-			for (const row of rows) {
-				const matches = Object.values(row).some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
-				if (matches) hits.push({ collection: collectionName, ...row });
-			}
-		}
-		const { page: pageHits, meta } = paginate(hits, page, limit);
-		return respond(200, { data: pageHits, meta });
 	}
 
 	if (root === 'server' && second === 'info') {
