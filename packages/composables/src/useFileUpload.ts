@@ -1,3 +1,4 @@
+import { normalizeFile } from './apiCompat.js';
 import { resolveApiBaseUrl, useServer } from './useServer.js';
 import { ref } from 'vue';
 
@@ -56,8 +57,12 @@ export function useFileUpload(
 			formData.append('collection', options.collection);
 		}
 
+		// Real Directus exposes file uploads at `POST /files` (multipart). The demo api/ and the
+		// simulated GitHub Pages API use `POST /assets`, so branch on the configured base URL.
+		const uploadPath = import.meta.env.VITE_API_BASE_URL ? 'files' : 'assets';
+
 		try {
-			const response = await fetch(`${resolveApiBaseUrl()}/assets`, {
+			const response = await fetch(`${resolveApiBaseUrl()}/${uploadPath}`, {
 				method: 'POST',
 				body: formData,
 			});
@@ -68,7 +73,7 @@ export function useFileUpload(
 			}
 
 			const result = await response.json();
-			uploadedFile.value = result.data ?? result;
+			uploadedFile.value = normalizeFile(result);
 			return uploadedFile.value;
 		} catch (err) {
 			error.value = err instanceof Error ? err : new Error('Unknown upload error');

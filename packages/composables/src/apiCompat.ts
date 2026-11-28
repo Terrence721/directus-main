@@ -46,7 +46,7 @@ export function normalizeSession(raw: unknown): Session {
 		const accessToken = (flat.accessToken ?? flat.access_token) as string;
 		return { accessToken, expiresAt: resolveExpires(flat) };
 	}
-	const d = directusData(raw) ?? ((raw as AnyRecord) ?? {});
+	const d = directusData(raw) ?? (raw as AnyRecord) ?? {};
 	const accessToken = (d.access_token ?? d.accessToken) as string;
 	return { accessToken, expiresAt: resolveExpires(d) };
 }
@@ -114,7 +114,11 @@ function normalizeUser(u: AnyRecord): CurrentUser {
 /** Normalizes a users list (`{data:[...]}` or a bare array) into `CurrentUser[]`. */
 export function normalizeUsers(raw: unknown): CurrentUser[] {
 	const r = raw as AnyRecord | unknown[] | null;
-	const arr: unknown[] = Array.isArray(r) ? r : Array.isArray((r as AnyRecord)?.data) ? ((r as AnyRecord).data as unknown[]) : [];
+	const arr: unknown[] = Array.isArray(r)
+		? r
+		: Array.isArray((r as AnyRecord)?.data)
+			? ((r as AnyRecord).data as unknown[])
+			: [];
 	return arr.map((u) => normalizeUser((u as AnyRecord) ?? {}));
 }
 
@@ -130,7 +134,8 @@ export function normalizeCurrentUser(raw: unknown): CurrentUser {
 /** Maps a Directus field type to the app's `CollectionField['type']` (string/number/boolean/datetime). */
 function mapFieldType(type: unknown): 'string' | 'number' | 'boolean' | 'datetime' {
 	const t = String(type ?? 'string').toLowerCase();
-	if (t.includes('int') || t.includes('float') || t.includes('decimal') || t.includes('double') || t === 'number') return 'number';
+	if (t.includes('int') || t.includes('float') || t.includes('decimal') || t.includes('double') || t === 'number')
+		return 'number';
 	if (t.includes('bool')) return 'boolean';
 	if (t.includes('date') || t.includes('time')) return 'datetime';
 	return 'string';
@@ -170,20 +175,29 @@ export function normalizeCollections(raw: unknown): NormalizedCollection[] {
 	});
 }
 
-/** Normalizes a file record into the app's file shape. Handles demo `createdAt` and Directus `created_on`. */
+/**
+ * Normalizes a file record into the app's file shape. Maps Directus' `created_on` (ISO string) to
+ * `createdAt` (epoch ms); the demo api/ already emits `createdAt`. No `createdAt` is added when
+ * the record carries no timestamp field, so records that don't track one pass through unchanged.
+ */
 export function normalizeFile(raw: unknown): AnyRecord {
-	const d = directusData(raw) ?? ((raw as AnyRecord) ?? {});
+	const d = directusData(raw) ?? (raw as AnyRecord) ?? {};
 	const created = d.createdAt ?? d.created_on;
-	return {
-		...d,
-		createdAt: typeof created === 'number' ? created : created ? new Date(String(created)).getTime() : Date.now(),
-	};
+	const result = { ...d };
+	if (created != null) {
+		result.createdAt = typeof created === 'number' ? created : new Date(String(created)).getTime();
+	}
+	return result;
 }
 
 /** Normalizes a list of files (`{data:[...]}` or a bare array) into the app's file shape. */
 export function normalizeFiles(raw: unknown): AnyRecord[] {
 	const r = raw as AnyRecord | unknown[] | null;
-	const arr: unknown[] = Array.isArray(r) ? r : Array.isArray((r as AnyRecord)?.data) ? ((r as AnyRecord).data as unknown[]) : [];
+	const arr: unknown[] = Array.isArray(r)
+		? r
+		: Array.isArray((r as AnyRecord)?.data)
+			? ((r as AnyRecord).data as unknown[])
+			: [];
 	return arr.map((f) => normalizeFile(f));
 }
 
@@ -194,4 +208,26 @@ export function normalizeFiles(raw: unknown): AnyRecord[] {
  */
 export function toItemRequestBody(body: AnyRecord): AnyRecord {
 	return body;
+}
+
+export interface NormalizedItemsList {
+	items: AnyRecord[];
+	total: number;
+}
+
+/**
+ * Normalizes an items list (`GET /items/{collection}`) into `{ items, total }`.
+ * The demo `api/` reports the total as `meta.totalCount`; real Directus v11 uses `meta.total`.
+ * Both already share the `{ data: [...] }` envelope, so only the total key differs.
+ */
+export function normalizeItemsList(raw: unknown): NormalizedItemsList {
+	const r = (raw as AnyRecord) ?? {};
+	const items: AnyRecord[] = Array.isArray(r.data)
+		? (r.data as AnyRecord[])
+		: Array.isArray(r)
+			? (r as AnyRecord[])
+			: [];
+	const meta = (r.meta as AnyRecord) ?? {};
+	const total = Number(meta.total ?? meta.totalCount ?? items.length);
+	return { items, total };
 }

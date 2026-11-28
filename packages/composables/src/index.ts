@@ -18,9 +18,11 @@ export {
 	normalizeCollections,
 	normalizeFiles,
 	normalizeFile,
+	normalizeItemsList,
 	extractRefreshToken,
 	toItemRequestBody,
 	type NormalizedCollection,
+	type NormalizedItemsList,
 } from './apiCompat.js';
 export { login, getStoredSession, storeSession, clearStoredSession, refreshSession } from './authClient.js';
 export { register } from './registerClient.js';

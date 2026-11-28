@@ -6,6 +6,7 @@ import {
 	normalizeCurrentUser,
 	normalizeCollections,
 	normalizeFiles,
+	normalizeItemsList,
 	extractRefreshToken,
 } from './apiCompat';
 
@@ -79,7 +80,9 @@ describe('normalizeServerInfo', () => {
 
 describe('normalizeUsers', () => {
 	it('maps a Directus user list to the app shape', () => {
-		const users = normalizeUsers({ data: [{ id: 'u1', email: 'a@b.c', first_name: 'A', last_name: 'B', avatar: null }] });
+		const users = normalizeUsers({
+			data: [{ id: 'u1', email: 'a@b.c', first_name: 'A', last_name: 'B', avatar: null }],
+		});
 		expect(users).toHaveLength(1);
 		expect(users[0]).toMatchObject({ id: 'u1', email: 'a@b.c', firstName: 'A', lastName: 'B', avatarUrl: null });
 	});
@@ -116,7 +119,9 @@ describe('normalizeCurrentUser', () => {
 describe('normalizeCollections', () => {
 	it('passes through the demo shape', () => {
 		const c = normalizeCollections({
-			data: [{ collection: 'demo_items', label: 'Demo Items', fields: [{ name: 'id', type: 'string' }], sampleCount: 3 }],
+			data: [
+				{ collection: 'demo_items', label: 'Demo Items', fields: [{ name: 'id', type: 'string' }], sampleCount: 3 },
+			],
 		});
 		expect(c[0]).toMatchObject({ collection: 'demo_items', label: 'Demo Items', sampleCount: 3 });
 		expect(c[0].fields).toEqual([{ name: 'id', type: 'string' }]);
@@ -147,7 +152,15 @@ describe('normalizeCollections', () => {
 
 	it('maps Directus numeric/datetime types', () => {
 		const c = normalizeCollections({
-			data: [{ collection: 'x', fields: [{ field: 'n', type: 'integer' }, { field: 'd', type: 'datetime' }] }],
+			data: [
+				{
+					collection: 'x',
+					fields: [
+						{ field: 'n', type: 'integer' },
+						{ field: 'd', type: 'datetime' },
+					],
+				},
+			],
 		});
 		expect(c[0].fields).toEqual([
 			{ name: 'n', type: 'number' },
@@ -166,5 +179,29 @@ describe('normalizeFiles', () => {
 	it('passes through demo createdAt epoch', () => {
 		const f = normalizeFiles({ data: [{ id: 'f1', createdAt: 555 }] });
 		expect(f[0].createdAt).toBe(555);
+	});
+
+	it('leaves records without a timestamp field unchanged', () => {
+		const f = normalizeFiles({ data: [{ id: 'f1', name: 'test.jpg' }] });
+		expect(f[0]).toEqual({ id: 'f1', name: 'test.jpg' });
+	});
+});
+
+describe('normalizeItemsList', () => {
+	it('reads the demo meta.totalCount', () => {
+		const r = normalizeItemsList({ data: [{ id: '1' }, { id: '2' }], meta: { totalCount: 2 } });
+		expect(r.items).toHaveLength(2);
+		expect(r.total).toBe(2);
+	});
+
+	it('reads the Directus meta.total', () => {
+		const r = normalizeItemsList({ data: [{ id: '1' }], meta: { total: 99, pageSize: 20, lastPage: 5 } });
+		expect(r.items).toHaveLength(1);
+		expect(r.total).toBe(99);
+	});
+
+	it('falls back to the row count when no meta is present', () => {
+		const r = normalizeItemsList({ data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+		expect(r.total).toBe(3);
 	});
 });
