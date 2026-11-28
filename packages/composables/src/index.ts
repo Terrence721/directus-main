@@ -10,6 +10,18 @@ export { resolveApiBaseUrl } from './useServer.js';
 export type { CollectionInfo, CollectionField } from './useCollections.js';
 export { initSessionSync } from './useSessionSync.js';
 export { fetchServerInfo } from './serverClient.js';
+export {
+	normalizeSession,
+	normalizeServerInfo,
+	normalizeUsers,
+	normalizeCurrentUser,
+	normalizeCollections,
+	normalizeFiles,
+	normalizeFile,
+	extractRefreshToken,
+	toItemRequestBody,
+	type NormalizedCollection,
+} from './apiCompat.js';
 export { login, getStoredSession, storeSession, clearStoredSession, refreshSession } from './authClient.js';
 export { register } from './registerClient.js';
 export { handleSimulatedRequest, resetSimulatedApi } from './simulatedApi.js';
