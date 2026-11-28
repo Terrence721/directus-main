@@ -9,6 +9,8 @@
  * State is per-page-load and resets on refresh, which is fine for a demo.
  */
 
+import type { Session } from '@directus/stores';
+
 export interface SimulatedResponse {
 	ok: boolean;
 	status: number;
@@ -47,6 +49,9 @@ const DEMO_USER: DemoUser = {
 	lastName: 'User',
 	avatarUrl: null,
 };
+
+const DEMO_EMAIL = 'demo@directus-main.dev';
+const DEMO_PASSWORD = 'demo1234';
 
 const COLLECTIONS = [
 	{
@@ -291,7 +296,26 @@ export function handleSimulatedRequest(path: string, init: RequestInit = {}): Si
 		return respond(200, { data: pageEntries, meta });
 	}
 
-	if (root === 'search') {
+	if (root === 'auth') {
+		if (second === 'login') {
+			const { email, password } = (init.body ? JSON.parse(String(init.body)) : {}) as { email?: string; password?: string };
+			if (!email || !password) return error(400, 'INVALID_CREDENTIALS', 'Email and password required.');
+			if (email === DEMO_EMAIL && password === DEMO_PASSWORD) {
+				const session: Session = {
+					accessToken: `demo-${Date.now()}`,
+					expiresAt: Date.now() + 60 * 60 * 1000,
+				};
+				return respond(200, { data: session });
+			}
+			return error(401, 'INVALID_CREDENTIALS', 'Invalid user credentials.');
+		}
+		if (second === 'register') {
+			return error(403, 'NOT_IMPLEMENTED', 'Registration not available in demo mode.');
+		}
+		return error(404, 'NOT_FOUND', `Unknown auth root "${second}".`);
+	}
+
+	if (root === 'server' && second === 'info') {
 		const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
 		if (!q) return respond(200, { data: [], meta: { totalCount: 0 } });
 

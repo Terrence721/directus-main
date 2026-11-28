@@ -10,6 +10,7 @@
 		"@directus/validation": "workspace:*"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.65.1",
 		"@vitejs/plugin-vue": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
 		"@vue/compiler-dom": "catalog:",
