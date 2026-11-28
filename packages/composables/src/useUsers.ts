@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { normalizeUsers } from './apiCompat.js';
 import { resolveApiBaseUrl } from './useServer.js';
 
 export interface UserInfo {
@@ -27,8 +28,9 @@ export function useUsers(accessToken?: string | null) {
 				headers: { Authorization: `Bearer ${accessToken}` },
 			});
 			if (!resp.ok) throw new Error(`Failed to fetch users: ${resp.status}`);
-			const result = (await resp.json()) as { data: UserInfo[]; meta: Record<string, unknown> };
-			data.value = result.data ?? [];
+			// Normalizer handles Directus' snake_case users and the demo api/ camelCase users.
+			const result = await resp.json();
+			data.value = normalizeUsers(result) as UserInfo[];
 		} catch (err) {
 			error.value = err instanceof Error ? err : new Error('Unknown error');
 			data.value = [];

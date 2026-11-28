@@ -1,4 +1,5 @@
 import type { ServerInfo } from '@directus/stores';
+import { normalizeServerInfo } from './apiCompat.js';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8055';
 
@@ -22,7 +23,10 @@ async function fetchServerInfoReal(): Promise<ServerInfo> {
 		throw new Error(`Failed to fetch server info: ${response.status}`);
 	}
 
-	return response.json() as Promise<ServerInfo>;
+	// Shape-detecting normalizer: the demo api/ returns a flat camelCase payload,
+	// real Directus returns a nested snake_case `{ data: { project, auth } }` body.
+	const raw = await response.json();
+	return normalizeServerInfo(raw);
 }
 
 function fetchServerInfoSimulated(): Promise<ServerInfo> {

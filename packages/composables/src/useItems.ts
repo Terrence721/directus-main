@@ -1,3 +1,4 @@
+import { normalizeItemsList } from './apiCompat.js';
 import { useServer } from './useServer.js';
 import { onMounted, ref } from 'vue';
 
@@ -79,8 +80,9 @@ export function useItems(
 			}
 
 			const result = await response.json();
-			data.value = result.data ?? [];
-			total.value = result.meta?.totalCount ?? 0;
+			const normalized = normalizeItemsList(result);
+			data.value = normalized.items;
+			total.value = normalized.total;
 		} catch (err) {
 			error.value = err instanceof Error ? err : new Error('Unknown error');
 			data.value = [];

@@ -1,0 +1,233 @@
+import { LOCAL_AUTH_DRIVER } from '@directus/constants';
+import type { AuthProvider, CurrentUser, ServerInfo, Session } from '@directus/stores';
+
+/**
+ * Compatibility / normalization layer between the app's expected (demo `api/`) response shapes
+ * and real Directus v11 response shapes.
+ *
+ * The demo Express API returns flat, camelCase payloads (`{ accessToken, expiresAt }`,
+ * `{ projectName, ... }`). Real Directus returns nested, snake_case payloads
+ * (`{ data: { access_token, refresh_token, expires } }`, `{ data: { project: { project_name } } }`).
+ *
+ * Every normalizer here is shape-detecting: it accepts either input form and emits the shape the
+ * rest of the app expects. This keeps the demo API working unchanged while real Directus
+ * (configured via `VITE_API_BASE_URL`) also works.
+ */
+
+type AnyRecord = Record<string, unknown>;
+
+/** The Directus v11 wire format wraps successful bodies in a `data` envelope. */
+function directusData(raw: unknown): AnyRecord | null {
+	const r = raw as AnyRecord | null;
+	if (!r || typeof r !== 'object') return null;
+	if (r.data && typeof r.data === 'object') return r.data as AnyRecord;
+	return null;
+}
+
+/** True when `raw` looks like a Directus v11 nested body rather than the flat demo shape. */
+function looksLikeDirectus(raw: unknown): boolean {
+	return directusData(raw) !== null;
+}
+
+/** Convert Directus' relative expiry (`expires`, ms from now) or the demo's absolute `expiresAt` to epoch ms. */
+function resolveExpires(payload: AnyRecord): number {
+	if (payload.expiresAt != null) return Number(payload.expiresAt);
+	if (payload.expires != null) return Date.now() + Number(payload.expires);
+	return Date.now() + 60 * 60 * 1000;
+}
+
+/**
+ * Normalizes a login/register response into the app's `Session`.
+ * Handles both the demo flat shape and Directus' nested `{data:{access_token, expires}}` shape.
+ */
+export function normalizeSession(raw: unknown): Session {
+	if (raw && typeof raw === 'object' && !('data' in raw)) {
+		const flat = raw as AnyRecord;
+		const accessToken = (flat.accessToken ?? flat.access_token) as string;
+		return { accessToken, expiresAt: resolveExpires(flat) };
+	}
+	const d = directusData(raw) ?? (raw as AnyRecord) ?? {};
+	const accessToken = (d.access_token ?? d.accessToken) as string;
+	return { accessToken, expiresAt: resolveExpires(d) };
+}
+
+/**
+ * Extracts the Directus refresh token from a login/register response, or null when absent
+ * (the demo API does not issue refresh tokens).
+ */
+export function extractRefreshToken(raw: unknown): string | null {
+	const d = directusData(raw);
+	if (!d) return null;
+	const t = d.refresh_token ?? d.refreshToken;
+	return typeof t === 'string' ? t : null;
+}
+
+/**
+ * Normalizes `GET /server/info` into the app's `ServerInfo`.
+ * Handles the demo flat shape and Directus' nested `{data:{project, auth}}` shape.
+ */
+export function normalizeServerInfo(raw: unknown): ServerInfo {
+	if (!looksLikeDirectus(raw)) {
+		const flat = (raw as AnyRecord) ?? {};
+		return {
+			projectName: (flat.projectName as string) ?? 'Directus Main Demo',
+			projectLogoUrl: (flat.projectLogoUrl as string | null) ?? null,
+			projectColor: (flat.projectColor as string | null) ?? null,
+			authProviders: (flat.authProviders as AuthProvider[]) ?? [],
+			registrationEnabled: Boolean(flat.registrationEnabled),
+		};
+	}
+
+	const d = directusData(raw) ?? {};
+	const project = (d.project as AnyRecord) ?? {};
+	const auth = (d.auth as AnyRecord) ?? {};
+	const rawProviders = Array.isArray(auth.providers) ? (auth.providers as AnyRecord[]) : [];
+
+	const authProviders: AuthProvider[] = rawProviders.map((p) => ({
+		name: (p.name as string) ?? 'Unknown',
+		driver: (p.driver as string) ?? LOCAL_AUTH_DRIVER,
+	}));
+
+	// Directus `project_logo` is a file FK (string id) or null — only surface it if it's a real URL.
+	const logo = project.project_logo as string | null;
+	const projectLogoUrl = typeof logo === 'string' && /^https?:\/\//.test(logo) ? logo : null;
+
+	return {
+		projectName: (project.project_name as string) ?? 'Directus',
+		projectLogoUrl,
+		projectColor: (project.project_color as string | null) ?? null,
+		authProviders: authProviders.length > 0 ? authProviders : [{ name: 'Email / Password', driver: LOCAL_AUTH_DRIVER }],
+		registrationEnabled: Boolean(auth.registration),
+	};
+}
+
+function normalizeUser(u: AnyRecord): CurrentUser {
+	return {
+		id: String(u.id ?? ''),
+		email: (u.email as string) ?? '',
+		firstName: (u.first_name ?? u.firstName ?? null) as string | null,
+		lastName: (u.last_name ?? u.lastName ?? null) as string | null,
+		avatarUrl: (typeof u.avatar === 'string' ? u.avatar : ((u.avatarUrl as string | null) ?? null)) as string | null,
+	};
+}
+
+/** Normalizes a users list (`{data:[...]}` or a bare array) into `CurrentUser[]`. */
+export function normalizeUsers(raw: unknown): CurrentUser[] {
+	const r = raw as AnyRecord | unknown[] | null;
+	const arr: unknown[] = Array.isArray(r)
+		? r
+		: Array.isArray((r as AnyRecord)?.data)
+			? ((r as AnyRecord).data as unknown[])
+			: [];
+	return arr.map((u) => normalizeUser((u as AnyRecord) ?? {}));
+}
+
+/** Normalizes a single user body (`{user:{...}}`, `{data:{...}}`, or a bare user) into `CurrentUser`. */
+export function normalizeCurrentUser(raw: unknown): CurrentUser {
+	const r = raw as AnyRecord | null;
+	if (!r) return { id: '', email: '', firstName: null, lastName: null, avatarUrl: null };
+	if (r.user && typeof r.user === 'object') return normalizeUser(r.user as AnyRecord);
+	if (r.data && typeof r.data === 'object' && !Array.isArray(r.data)) return normalizeUser(r.data as AnyRecord);
+	return normalizeUser(r);
+}
+
+/** Maps a Directus field type to the app's `CollectionField['type']` (string/number/boolean/datetime). */
+function mapFieldType(type: unknown): 'string' | 'number' | 'boolean' | 'datetime' {
+	const t = String(type ?? 'string').toLowerCase();
+	if (t.includes('int') || t.includes('float') || t.includes('decimal') || t.includes('double') || t === 'number')
+		return 'number';
+	if (t.includes('bool')) return 'boolean';
+	if (t.includes('date') || t.includes('time')) return 'datetime';
+	return 'string';
+}
+
+export interface NormalizedCollection {
+	collection: string;
+	label: string;
+	fields: Array<{ name: string; type: 'string' | 'number' | 'boolean' | 'datetime' }>;
+	sampleCount: number;
+}
+
+/**
+ * Normalizes `GET /collections` into the app's collection metadata.
+ * Handles the demo shape (`fields:[{name,type}]`) and Directus' shape (`fields:[{field,type}], meta:{display_template}`).
+ */
+export function normalizeCollections(raw: unknown): NormalizedCollection[] {
+	const r = (raw as AnyRecord) ?? {};
+	const arr: AnyRecord[] = Array.isArray(r.data) ? (r.data as AnyRecord[]) : Array.isArray(r) ? (r as AnyRecord[]) : [];
+
+	return arr.map((c) => {
+		const fieldsRaw = Array.isArray(c.fields) ? (c.fields as AnyRecord[]) : [];
+		const isDirectus = fieldsRaw.length > 0 && 'field' in fieldsRaw[0] && !('name' in fieldsRaw[0]);
+		const fields = fieldsRaw.map((f) => {
+			if (isDirectus) return { name: String(f.field ?? ''), type: mapFieldType(f.type) };
+			return { name: String((f as AnyRecord).name ?? ''), type: mapFieldType((f as AnyRecord).type) };
+		});
+		const meta = (c.meta as AnyRecord) ?? {};
+		const collection = String(c.collection ?? '');
+		const label = (meta.display_template as string) || (c.label as string) || collection;
+		return {
+			collection,
+			label,
+			fields,
+			sampleCount: typeof c.sampleCount === 'number' ? c.sampleCount : 0,
+		};
+	});
+}
+
+/**
+ * Normalizes a file record into the app's file shape. Maps Directus' `created_on` (ISO string) to
+ * `createdAt` (epoch ms); the demo api/ already emits `createdAt`. No `createdAt` is added when
+ * the record carries no timestamp field, so records that don't track one pass through unchanged.
+ */
+export function normalizeFile(raw: unknown): AnyRecord {
+	const d = directusData(raw) ?? (raw as AnyRecord) ?? {};
+	const created = d.createdAt ?? d.created_on;
+	const result = { ...d };
+	if (created != null) {
+		result.createdAt = typeof created === 'number' ? created : new Date(String(created)).getTime();
+	}
+	return result;
+}
+
+/** Normalizes a list of files (`{data:[...]}` or a bare array) into the app's file shape. */
+export function normalizeFiles(raw: unknown): AnyRecord[] {
+	const r = raw as AnyRecord | unknown[] | null;
+	const arr: unknown[] = Array.isArray(r)
+		? r
+		: Array.isArray((r as AnyRecord)?.data)
+			? ((r as AnyRecord).data as unknown[])
+			: [];
+	return arr.map((f) => normalizeFile(f));
+}
+
+/**
+ * Builds a Directus v11 item-create/update request body from the app's camelCase field form,
+ * passing through fields as-is. Directus item fields here are already snake_case-compatible,
+ * so this is a passthrough provided for symmetry and future field mapping.
+ */
+export function toItemRequestBody(body: AnyRecord): AnyRecord {
+	return body;
+}
+
+export interface NormalizedItemsList {
+	items: AnyRecord[];
+	total: number;
+}
+
+/**
+ * Normalizes an items list (`GET /items/{collection}`) into `{ items, total }`.
+ * The demo `api/` reports the total as `meta.totalCount`; real Directus v11 uses `meta.total`.
+ * Both already share the `{ data: [...] }` envelope, so only the total key differs.
+ */
+export function normalizeItemsList(raw: unknown): NormalizedItemsList {
+	const r = (raw as AnyRecord) ?? {};
+	const items: AnyRecord[] = Array.isArray(r.data)
+		? (r.data as AnyRecord[])
+		: Array.isArray(r)
+			? (r as AnyRecord[])
+			: [];
+	const meta = (r.meta as AnyRecord) ?? {};
+	const total = Number(meta.total ?? meta.totalCount ?? items.length);
+	return { items, total };
+}
