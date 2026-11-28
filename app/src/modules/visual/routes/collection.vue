@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { resolveApiBaseUrl } from '@directus/composables';
-import { useCollectionsManager } from '../composables/use-collections-manager';
-import { useNavigation } from '../composables/use-navigation';
+import { resolveApiBaseUrl, authHeaders, normalizeItemsList } from '@directus/composables';
+import { useCollectionsManager } from '../composables/use-collections-manager.js';
+import { useNavigation } from '../composables/use-navigation.js';
 
 const router = useRouter();
 const { flatCollections, loading: collectionsLoading, fetchCollections } = useCollectionsManager();
@@ -92,15 +92,18 @@ async function fetchItems() {
 		}
 
 		const url = `${baseUrl}/items/${encodeURIComponent(activeCollection.value)}?${params}`;
-		const resp = await fetch(url);
+		const auth = authHeaders();
+		const resp = auth ? await fetch(url, { headers: auth }) : await fetch(url);
 
 		if (!resp.ok) throw new Error(`Failed to fetch items (${resp.status})`);
 		const data = await resp.json();
 
-		const fetchedItems = data.data ?? [];
+		// Normalizer handles both demo meta.totalCount and Directus meta.total
+		const normalized = normalizeItemsList(data);
+		const fetchedItems = normalized.items;
 		items.value = fetchedItems;
-		totalItems.value = data.total_count ?? fetchedItems.length;
-		totalPages.value = Math.ceil((data.total_count ?? fetchedItems.length) / pageSize.value) || 1;
+		totalItems.value = normalized.total;
+		totalPages.value = Math.ceil(normalized.total / pageSize.value) || 1;
 	} catch (err) {
 		itemError.value = err instanceof Error ? err : new Error('Failed to load items');
 		items.value = [];

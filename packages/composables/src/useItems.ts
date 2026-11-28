@@ -1,5 +1,5 @@
 import { normalizeItemsList } from './apiCompat.js';
-import { useServer } from './useServer.js';
+import { authHeaders, useServer } from './useServer.js';
 import { onMounted, ref } from 'vue';
 
 /**
@@ -73,7 +73,9 @@ export function useItems(
 
 			const serverInfo = server.info.value;
 			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
-			const response = await fetch(`${baseUrl}/items/${collection}?${params.toString()}`);
+			const url = `${baseUrl}/items/${collection}?${params.toString()}`;
+			const auth = authHeaders();
+			const response = auth ? await fetch(url, { headers: auth }) : await fetch(url);
 
 			if (!response.ok) {
 				throw new Error(`Failed to fetch items: ${response.status}`);
@@ -149,7 +151,7 @@ export function useItems(
 			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}`, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
+				headers: { 'Content-Type': 'application/json', ...(authHeaders() ?? {}) },
 				body: JSON.stringify(item),
 			});
 
@@ -183,7 +185,7 @@ export function useItems(
 			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {
 				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
+				headers: { 'Content-Type': 'application/json', ...(authHeaders() ?? {}) },
 				body: JSON.stringify(updates),
 			});
 
@@ -216,6 +218,7 @@ export function useItems(
 			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {
 				method: 'DELETE',
+				headers: authHeaders() ?? undefined,
 			});
 
 			if (!response.ok) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import { useAuth, resolveApiBaseUrl } from '@directus/composables';
+import { useAuth, resolveApiBaseUrl, normalizeUsers, normalizeCurrentUser } from '@directus/composables';
 import { useUserStore } from '@directus/stores';
 
 interface UserInfo {
@@ -30,15 +30,10 @@ async function fetchUsers() {
 			headers: { Authorization: `Bearer ${token}` },
 		});
 		if (!response.ok) throw new Error(`Failed to load users (${response.status})`);
-		const result = (await response.json()) as {
-			data: Array<{ id: string; firstName?: string | null; lastName?: string | null; email: string }>;
-		};
-		users.value = result.data.map((u) => ({
-			id: u.id,
-			firstName: u.firstName ?? null,
-			lastName: u.lastName ?? null,
-			email: u.email,
-		}));
+		const result = await response.json();
+		// Normalizer maps Directus' snake_case users (first_name/last_name) and the demo
+		// api/ camelCase users into the app's CurrentUser shape.
+		users.value = normalizeUsers(result) as UserInfo[];
 	} catch (err) {
 		error.value = err instanceof Error ? err : new Error('Failed to load users');
 	} finally {
@@ -81,18 +76,23 @@ async function handleSave() {
 	saving.value = true;
 	editError.value = null;
 	try {
+		// The demo api/ expects camelCase; real Directus expects snake_case.
+		const isDirectus = Boolean(import.meta.env.VITE_API_BASE_URL);
+		const body: Record<string, unknown> = isDirectus
+			? { first_name: editForm.value.firstName, last_name: editForm.value.lastName, email: editForm.value.email }
+			: editForm.value;
 		const resp = await fetch(`${resolveApiBaseUrl()}/users/me`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-			body: JSON.stringify(editForm.value),
+			body: JSON.stringify(body),
 		});
 		if (!resp.ok) throw new Error(`Update failed (${resp.status})`);
-		const result = (await resp.json()) as { user: UserInfo & { avatarUrl?: string | null } };
+		const result = (await resp.json()) as Record<string, unknown>;
+		// Normalizer handles demo {user:{...}} and Directus {data:{...}} (snake_case).
+		const updated = normalizeCurrentUser(result);
 		userStore.setUser({
-			...result.user,
-			firstName: result.user.firstName ?? null,
-			lastName: result.user.lastName ?? null,
-			avatarUrl: result.user.avatarUrl ?? '',
+			...updated,
+			avatarUrl: updated.avatarUrl ?? '',
 		});
 		cancelEdit();
 		await fetchUsers();

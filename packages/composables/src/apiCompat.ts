@@ -166,11 +166,17 @@ export function normalizeCollections(raw: unknown): NormalizedCollection[] {
 		const meta = (c.meta as AnyRecord) ?? {};
 		const collection = String(c.collection ?? '');
 		const label = (meta.display_template as string) || (c.label as string) || collection;
+		// The demo api/ reports sampleCount on the collection itself; a real Directus install has no
+		// notion of "samples", so 0 is the honest value there.
+		const sampleCount = typeof c.sampleCount === 'number' ? c.sampleCount : 0;
 		return {
+			// Spread the raw record so backend-specific extras survive normalization (e.g. the
+			// demo `meta.group` / `meta.singleton` used for sidebar grouping, or `children`).
+			...c,
 			collection,
 			label,
 			fields,
-			sampleCount: typeof c.sampleCount === 'number' ? c.sampleCount : 0,
+			sampleCount,
 		};
 	});
 }
@@ -201,6 +207,35 @@ export function normalizeFiles(raw: unknown): AnyRecord[] {
 	return arr.map((f) => normalizeFile(f));
 }
 
+export interface NormalizedField {
+	name: string;
+	type: string;
+}
+
+/**
+ * Normalizes a collection's field list into `{ name, type }[]`.
+ *
+ * - demo api/ `GET /collections/{id}` embeds fields: `{ data: { fields: [{ name, type }] } }`
+ * - Directus `GET /fields/{collection}` returns rows: `{ data: [{ field, type, meta, schema }] }`
+ *
+ * Shape-detects: rows carrying a `field` key are Directus' shape (`field` → `name`); the original
+ * type string is preserved (not collapsed to string/number/…) so the UI's `json`/`timestamp`
+ * field-type checks keep working.
+ */
+export function normalizeFieldList(raw: unknown): NormalizedField[] {
+	const r = (raw as AnyRecord) ?? {};
+	const data = r.data;
+	const arr: AnyRecord[] = Array.isArray(data)
+		? (data as AnyRecord[])
+		: Array.isArray((data as AnyRecord)?.fields)
+			? ((data as AnyRecord).fields as AnyRecord[])
+			: [];
+	return arr.map((f) => {
+		if ('field' in f) return { name: String(f.field ?? ''), type: String(f.type ?? 'string') };
+		return { name: String(f.name ?? ''), type: String(f.type ?? 'string') };
+	});
+}
+
 /**
  * Builds a Directus v11 item-create/update request body from the app's camelCase field form,
  * passing through fields as-is. Directus item fields here are already snake_case-compatible,
@@ -228,6 +263,37 @@ export function normalizeItemsList(raw: unknown): NormalizedItemsList {
 			? (r as AnyRecord[])
 			: [];
 	const meta = (r.meta as AnyRecord) ?? {};
-	const total = Number(meta.total ?? meta.totalCount ?? items.length);
+	// Directus: meta.total. Demo api/: meta.totalCount. Some legacy/flat shapes carry a
+	// top-level total_count. Fall back to the row count when none is present.
+	const total = Number(meta.total ?? meta.totalCount ?? r.total_count ?? items.length);
 	return { items, total };
+}
+
+/**
+ * Normalizes an activity list (`GET /activity`) into the app's `ActivityEntry[]`.
+ *
+ * The demo `api/` emits `{ id, action, collection, recordId, userEmail, createdAt }` (createdAt
+ * is epoch ms). Real Directus' `directus_activity` rows use `{ action, collection, item, user,
+ * timestamp }` (timestamp is an ISO string, `user` is a user id, not an email). The normalizer
+ * maps `item` → `recordId`, `user` → `userEmail`, and `timestamp` → `createdAt` (epoch ms),
+ * passing demo fields through unchanged. Missing optional fields are omitted, so demo rows
+ * normalize to themselves.
+ */
+export function normalizeActivityList(raw: unknown): Array<Record<string, unknown>> {
+	const r = raw as AnyRecord | null;
+	const arr: AnyRecord[] = Array.isArray(r?.data) ? ((r as AnyRecord).data as AnyRecord[]) : [];
+	return arr.map((e) => {
+		const out: Record<string, unknown> = {
+			id: String(e.id ?? ''),
+			action: String(e.action ?? ''),
+			userEmail: String(e.userEmail ?? e.user ?? ''),
+		};
+		if (e.collection != null) out.collection = e.collection;
+		const recordId = e.recordId ?? e.item;
+		if (recordId != null) out.recordId = recordId;
+		const createdAt =
+			typeof e.createdAt === 'number' ? e.createdAt : e.timestamp != null ? Date.parse(String(e.timestamp)) : 0;
+		out.createdAt = createdAt;
+		return out;
+	});
 }

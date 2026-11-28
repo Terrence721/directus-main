@@ -1,5 +1,5 @@
 import { normalizeFile } from './apiCompat.js';
-import { resolveApiBaseUrl, useServer } from './useServer.js';
+import { authHeaders, resolveApiBaseUrl, useServer } from './useServer.js';
 import { ref } from 'vue';
 
 /**
@@ -64,6 +64,7 @@ export function useFileUpload(
 		try {
 			const response = await fetch(`${resolveApiBaseUrl()}/${uploadPath}`, {
 				method: 'POST',
+				headers: authHeaders() ?? undefined,
 				body: formData,
 			});
 

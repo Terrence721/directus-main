@@ -6,7 +6,7 @@ export { useFileUpload } from './useFileUpload.js';
 export { useCollections } from './useCollections.js';
 export { useUsers } from './useUsers.js';
 export { useActivity } from './useActivity.js';
-export { resolveApiBaseUrl } from './useServer.js';
+export { resolveApiBaseUrl, authHeaders } from './useServer.js';
 export type { CollectionInfo, CollectionField } from './useCollections.js';
 export { initSessionSync } from './useSessionSync.js';
 export { fetchServerInfo } from './serverClient.js';
@@ -18,11 +18,14 @@ export {
 	normalizeCollections,
 	normalizeFiles,
 	normalizeFile,
+	normalizeFieldList,
 	normalizeItemsList,
+	normalizeActivityList,
 	extractRefreshToken,
 	toItemRequestBody,
 	type NormalizedCollection,
 	type NormalizedItemsList,
+	type NormalizedField,
 } from './apiCompat.js';
 export { login, getStoredSession, storeSession, clearStoredSession, refreshSession } from './authClient.js';
 export { register } from './registerClient.js';

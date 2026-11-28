@@ -11,6 +11,15 @@ export default defineConfig({
 	resolve: {
 		dedupe: ['vue', 'vue-router', 'pinia'],
 	},
+	define: {
+		// Pin the API base URL to empty so tests stay hermetic. The composables are
+		// consumed from their built dist/ which keeps the literal
+		// import.meta.env.VITE_API_BASE_URL; a local .env (e.g. the Docker setup's
+		// VITE_API_BASE_URL=http://localhost:8056) would otherwise leak in and
+		// flip login()/register() into real-network mode, breaking the demo/simulated
+		// paths these tests assert on.
+		'import.meta.env.VITE_API_BASE_URL': JSON.stringify(''),
+	},
 	test: {
 		environment: 'happy-dom',
 		include: ['src/**/*.test.ts'],

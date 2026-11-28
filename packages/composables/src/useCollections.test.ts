@@ -2,12 +2,14 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useCollections } from './useCollections';
 
-const { resolveApiBaseUrl: mockResolveApiBaseUrl } = vi.hoisted(() => ({
+const { resolveApiBaseUrl: mockResolveApiBaseUrl, authHeaders: mockAuthHeaders } = vi.hoisted(() => ({
 	resolveApiBaseUrl: vi.fn(() => 'http://test-api.example.com'),
+	authHeaders: vi.fn(() => null),
 }));
 
 vi.mock('./useServer', () => ({
 	resolveApiBaseUrl: mockResolveApiBaseUrl,
+	authHeaders: mockAuthHeaders,
 }));
 
 globalThis.fetch = vi.fn();

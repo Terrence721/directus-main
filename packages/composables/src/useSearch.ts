@@ -1,9 +1,14 @@
-import { useServer, resolveApiBaseUrl } from './useServer.js';
+import { useServer, resolveApiBaseUrl, authHeaders } from './useServer.js';
 import { onMounted, ref } from 'vue';
 
 /**
  * Composable that performs search across collections via the server API.
  * Handles loading states, errors, and auto-refresh on server info changes.
+ *
+ * The demo api/ exposes a single cross-collection `GET /search`. Real Directus has no such
+ * endpoint, so for a Directus backend the search fans out to `GET /items/{collection}?search=`
+ * across the selected collections and merges the rows, tagging each with its `collection` so the
+ * results table can render the Collection column.
  *
  * @param query - The search query string
  * @param collections - Optional array of collection names to search in (defaults to all)
@@ -39,6 +44,37 @@ export function useSearch(
 	const sort = ref(options.sort ?? '');
 	const filters = ref(options.filters ?? {});
 
+	/**
+	 * Real Directus has no cross-collection search endpoint, so fan the query out to each
+	 * collection's `?search=` param (Directus's documented full-text search) and merge the rows.
+	 */
+	async function fetchSearchDirectus() {
+		const base = resolveApiBaseUrl();
+		const headers = authHeaders() ?? undefined;
+		const per = limit.value;
+
+		// Real Directus has no cross-collection endpoint: search the explicitly selected
+		// collections. With none selected there is nothing to fan out to, so return no results
+		// rather than query the 30 system collections the UI hides from users.
+		const cols = collections;
+
+		const settled = await Promise.all(
+			cols.map(async (col) => {
+				const p = new URLSearchParams({ search: query, limit: String(per) });
+				if (sort.value) p.append('sort', sort.value);
+				const res = await fetch(`${base}/items/${encodeURIComponent(col)}?${p.toString()}`, { headers });
+				if (!res.ok) return [];
+				const json = await res.json();
+				const rows: Array<Record<string, unknown>> = Array.isArray(json.data) ? json.data : [];
+				return rows.map((row) => ({ ...row, collection: col }));
+			}),
+		);
+
+		const all = settled.flat();
+		results.value = all.slice(0, per);
+		total.value = all.length;
+	}
+
 	async function fetchSearch() {
 		if (!server.info?.value) {
 			error.value = new Error('Server info not available');
@@ -54,7 +90,13 @@ export function useSearch(
 		error.value = null;
 
 		try {
-			// Build query parameters
+			// Real Directus backend: no /search route — fan out per-collection instead.
+			if (import.meta.env.VITE_API_BASE_URL) {
+				await fetchSearchDirectus();
+				return;
+			}
+
+			// Build query parameters (demo api/ cross-collection endpoint)
 			const params = new URLSearchParams();
 			params.append('q', query);
 			if (collections.length) {
@@ -67,7 +109,9 @@ export function useSearch(
 				params.append(`filter[${key}]`, String(value));
 			});
 
-			const response = await fetch(`${resolveApiBaseUrl()}/search?${params.toString()}`);
+			const url = `${resolveApiBaseUrl()}/search?${params.toString()}`;
+			const auth = authHeaders();
+			const response = auth ? await fetch(url, { headers: auth }) : await fetch(url);
 
 			if (!response.ok) {
 				throw new Error(`Failed to search: ${response.status}`);

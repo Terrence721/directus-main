@@ -7,38 +7,45 @@ const {
 	resolveApiBaseUrl: mockResolveApiBaseUrl,
 	useServerMock,
 	serverInfoRef,
+	authHeaders: mockAuthHeaders,
 } = vi.hoisted(() => {
 	const info: { value: unknown } = { value: null };
 	return {
 		resolveApiBaseUrl: vi.fn(() => 'http://test-api.example.com'),
 		useServerMock: vi.fn(),
 		serverInfoRef: info,
+		authHeaders: vi.fn(() => null),
 	};
 });
 
 vi.mock('./useServer', () => ({
 	resolveApiBaseUrl: mockResolveApiBaseUrl,
 	useServer: useServerMock,
+	authHeaders: mockAuthHeaders,
 }));
 
 globalThis.fetch = vi.fn();
 
 // This app factory is required to exercise the composable's onMounted behavior.
-const SearchTestComponent = defineComponent({
-	props: {
-		query: { type: String, required: true },
-	},
-	setup(props) {
-		const { results } = useSearch(props.query);
-		return () =>
-			h(
-				'div',
-				results.value.map((result) => String(result.title)),
-			);
-	},
-});
-
-const createSearchTestApp = (query: string) => createApp(SearchTestComponent, { query });
+// eslint-disable-next-line vue/one-component-per-file -- Test fixture component for useSearch.
+const createSearchTestApp = (query: string) =>
+	createApp(
+		defineComponent({
+			name: 'SearchTestComponent',
+			props: {
+				query: { type: String, required: true },
+			},
+			setup(props) {
+				const { results } = useSearch(props.query);
+				return () =>
+					h(
+						'div',
+						results.value.map((result) => String(result.title)),
+					);
+			},
+		}),
+		{ query },
+	);
 
 describe('useSearch', () => {
 	beforeEach(() => {

@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { normalizeCollections } from './apiCompat.js';
-import { resolveApiBaseUrl } from './useServer.js';
+import { authHeaders, resolveApiBaseUrl } from './useServer.js';
 
 export interface CollectionField {
 	name: string;
@@ -26,7 +26,9 @@ export function useCollections() {
 		loading.value = true;
 		error.value = null;
 		try {
-			const resp = await fetch(`${resolveApiBaseUrl()}/collections`);
+			const url = `${resolveApiBaseUrl()}/collections`;
+			const auth = authHeaders();
+			const resp = auth ? await fetch(url, { headers: auth }) : await fetch(url);
 			if (!resp.ok) throw new Error(`Failed to fetch collections: ${resp.status}`);
 			// Normalizer accepts both the demo api/ shape and Directus' `/collections`
 			// shape (`fields[].field`, `meta.display_template`), emitting `CollectionInfo[]`.

@@ -1,4 +1,4 @@
-import { useServerStore } from '@directus/stores';
+import { useAuthStore, useServerStore } from '@directus/stores';
 import { storeToRefs } from 'pinia';
 
 const DEFAULT_API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8055';
@@ -8,6 +8,23 @@ export function resolveApiBaseUrl(): string {
 	const store = useServerStore();
 	const info = store.info;
 	return info?.projectLogoUrl ?? DEFAULT_API_URL;
+}
+
+/**
+ * Builds an `Authorization` header for data requests from the current session.
+ *
+ * The demo api/ is auth-less, so returning `null` (no header) keeps it working; real Directus
+ * requires the Bearer token or every item/collection/file request 401s. Returns `null` when there
+ * is no active session or when the store is unavailable (e.g. mocked in isolation), so callers can
+ * spread `...(authHeaders() ?? {})` safely.
+ */
+export function authHeaders(): { Authorization: string } | null {
+	try {
+		const session = useAuthStore().session;
+		return session ? { Authorization: `Bearer ${session.accessToken}` } : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
