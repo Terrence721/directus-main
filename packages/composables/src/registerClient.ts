@@ -74,8 +74,11 @@ async function registerDemo(data: RegisterData): Promise<{ session: Session; use
  * `public_registration` + the public role's create permission on `directus_users`), which only
  * returns the created user, not a token. So we create the user, then mint a session with
  * `POST /auth/login` using the new credentials.
+ *
+ * Exported for testing: `register()` only routes here when `VITE_API_BASE_URL` is set, which
+ * the hermetic unit environment pins to empty — so the Directus path is driven directly.
  */
-async function registerDirectus(data: RegisterData): Promise<{ session: Session; user: CurrentUser }> {
+export async function registerDirectus(data: RegisterData): Promise<{ session: Session; user: CurrentUser }> {
 	// 1. Create the account. Public registration writes `first_name`/`last_name` on `directus_users`.
 	const createRes = await fetch(`${API_URL}/users`, {
 		method: 'POST',
@@ -126,8 +129,19 @@ async function registerDirectus(data: RegisterData): Promise<{ session: Session;
 
 	const createBody = (await createRes.json().catch(() => ({}))) as Record<string, unknown>;
 	const user = normalizeCurrentUser(createBody);
+	// A successful user create is answered 204 No Content, so there is often no user body to
+	// read; fall back to the form data the user just entered so the caller gets a real record.
+	const filledUser: CurrentUser = user.email
+		? user
+		: {
+				id: '',
+				email: data.email,
+				firstName: data.firstName ?? null,
+				lastName: data.lastName ?? null,
+				avatarUrl: null,
+			};
 
-	return { session, user };
+	return { session, user: filledUser };
 }
 
 function registerSimulated(data: RegisterData): Promise<{ session: Session; user: CurrentUser }> {
