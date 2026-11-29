@@ -47,7 +47,7 @@ export function storeSession(session: Session) {
 }
 
 /** Persists (or clears, when null) the Directus refresh token. */
-function storeRefreshToken(refreshToken: string | null) {
+export function storeRefreshToken(refreshToken: string | null) {
 	if (typeof window === 'undefined') return;
 	if (refreshToken) {
 		localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);

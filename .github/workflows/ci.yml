@@ -19,7 +19,20 @@ jobs:
         with:
           node-version: 20
 
+      - name: Enable Corepack (repo pins yarn@4.18.0 via packageManager)
+        run: corepack enable && yarn --version
+
       - run: yarn install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        # --with-deps also pulls the OS-level shared libraries headless Chromium
+        # needs, which the ubuntu runner image does not ship by default.
+        run: npx playwright install --with-deps chromium
+
+      - name: Build workspace packages
+        # The app and e2e suites resolve @directus/* through their built dist/
+        # (gitignored), so build all workspaces topologically before running tests.
+        run: yarn build
 
       - name: Generate ephemeral Directus secrets
         run: |

@@ -25,6 +25,7 @@ services:
       DATABASE_FILENAME: /directus-main/data/directus.db
       ADMIN_EMAIL: admin@directus-main.dev
       ADMIN_PASSWORD: admin1234
+      PUBLIC_REGISTRATION: 'true'
       CORS_ENABLED: 'true'
       CORS_ORIGIN: http://localhost:5173,http://localhost:8055,http://localhost:4173
       CACHE_AUTOLOAD: 'false'

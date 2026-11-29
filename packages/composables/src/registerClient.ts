@@ -1,12 +1,23 @@
-import { InvalidCredentialsError } from '@directus/errors';
+import { DirectusError, InvalidCredentialsError } from '@directus/errors';
 import type { CurrentUser, Session } from '@directus/stores';
-import { normalizeCurrentUser, normalizeSession } from './apiCompat.js';
+import { extractRefreshToken, normalizeCurrentUser, normalizeSession } from './apiCompat.js';
+import { storeRefreshToken } from './authClient.js';
 
 export interface RegisterData {
 	email: string;
 	password: string;
 	firstName?: string;
 	lastName?: string;
+}
+
+/** Thrown for registration failures with a user-facing message (e.g. duplicate email). */
+export class RegistrationError extends DirectusError<void> {
+	readonly code = 'REGISTRATION_FAILED';
+	readonly status = 400;
+
+	constructor(message: string) {
+		super(message, undefined);
+	}
 }
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8055';
@@ -24,7 +35,7 @@ export async function register(data: RegisterData): Promise<{ session: Session; 
 
 /**
  * Dispatches to the right register implementation based on the target backend:
- * - Real Directus (VITE_API_BASE_URL set): `POST /auth/register` + a follow-up `GET /users/me`.
+ * - Real Directus (VITE_API_BASE_URL set): `POST /users` (public registration) + `POST /auth/login`.
  * - Demo api/ (no VITE_API_BASE_URL): `POST /users`, which returns the token and user in one shot.
  */
 async function registerReal(data: RegisterData): Promise<{ session: Session; user: CurrentUser }> {
@@ -45,7 +56,7 @@ async function registerDemo(data: RegisterData): Promise<{ session: Session; use
 	if (!response.ok) {
 		const body = (await response.json().catch(() => ({}))) as { code?: string; message?: string };
 		if (body.code === 'NOT_FOUND') {
-			throw new Error(body.message ?? 'Email already registered.');
+			throw new RegistrationError(body.message ?? 'Email already registered.');
 		}
 		throw new InvalidCredentialsError();
 	}
@@ -57,42 +68,64 @@ async function registerDemo(data: RegisterData): Promise<{ session: Session; use
 }
 
 /**
- * Real Directus registration: `POST /auth/register` returns a token (nested, snake_case) but not
- * the user object, so we fetch it separately from `GET /users/me` with the new access token.
+ * Real Directus registration.
+ *
+ * Directus has no `/auth/register` route; public account creation is `POST /users` (gated on
+ * `public_registration` + the public role's create permission on `directus_users`), which only
+ * returns the created user, not a token. So we create the user, then mint a session with
+ * `POST /auth/login` using the new credentials.
  */
 async function registerDirectus(data: RegisterData): Promise<{ session: Session; user: CurrentUser }> {
-	const response = await fetch(`${API_URL}/auth/register`, {
+	// 1. Create the account. Public registration writes `first_name`/`last_name` on `directus_users`.
+	const createRes = await fetch(`${API_URL}/users`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ data }),
+		body: JSON.stringify({
+			email: data.email,
+			password: data.password,
+			first_name: data.firstName,
+			last_name: data.lastName,
+		}),
 	});
 
-	if (!response.ok) {
-		const body = (await response.json().catch(() => ({}))) as { code?: string; message?: string };
-		if (body.code === 'UNIQUE_CONFLICT' || body.code === 'FORBIDDEN') {
-			throw new Error(body.message ?? 'Email already registered.');
+	if (!createRes.ok) {
+		const body = (await createRes.json().catch(() => ({}))) as Record<string, unknown>;
+		// Real Directus wraps errors as `{ errors: [{ message, extensions: { code } }] }`;
+		// the demo Express api/ replies flat as `{ code, message }`. Read whichever is present.
+		const errors = body.errors as Array<{ message?: string; extensions?: { code?: string } }> | undefined;
+		const code = errors?.[0]?.extensions?.code ?? (body.code as string | undefined);
+		const message = errors?.[0]?.message ?? (body.message as string | undefined);
+		// Directus duplicate: RECORD_NOT_UNIQUE ("…has to be unique"); demo duplicate: NOT_FOUND ("Email already registered.").
+		// RegistrationError is a DirectusError, so RegisterForm surfaces the backend's real message.
+		if (
+			code === 'RECORD_NOT_UNIQUE' ||
+			code === 'UNIQUE_CONFLICT' ||
+			(code === 'NOT_FOUND' && /already/i.test(message ?? '')) ||
+			/already|has to be unique/i.test(message ?? '')
+		) {
+			throw new RegistrationError(message ?? 'Email already registered.');
 		}
 		throw new InvalidCredentialsError();
 	}
 
-	const result = (await response.json()) as Record<string, unknown>;
-	const session = normalizeSession(result);
-
-	const meRes = await fetch(`${API_URL}/users/me`, {
-		headers: { Authorization: `Bearer ${session.accessToken}` },
+	// 2. Mint a session with the new credentials.
+	const loginRes = await fetch(`${API_URL}/auth/login`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ email: data.email, password: data.password }),
 	});
 
-	let user: CurrentUser;
-	if (meRes.ok) {
-		const me = await meRes.json();
-		user = normalizeCurrentUser(me);
-	} else {
-		user = normalizeCurrentUser({
-			user: data.email
-				? { id: '', email: data.email, firstName: data.firstName, lastName: data.lastName, avatarUrl: null }
-				: {},
-		});
+	if (!loginRes.ok) {
+		throw new InvalidCredentialsError();
 	}
+
+	const loginBody = (await loginRes.json()) as Record<string, unknown>;
+	const session = normalizeSession(loginBody);
+	// Persist the refresh token so refreshSession() can use it on hard reloads.
+	storeRefreshToken(extractRefreshToken(loginBody));
+
+	const createBody = (await createRes.json().catch(() => ({}))) as Record<string, unknown>;
+	const user = normalizeCurrentUser(createBody);
 
 	return { session, user };
 }
