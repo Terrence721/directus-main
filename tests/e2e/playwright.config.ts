@@ -4,6 +4,10 @@ const env =
 	(globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
 export default defineConfig({
+	// Idempotently provision the Directus backend (public registration, public
+	// policy permission, seeded demo user) before the suite runs. No-ops when
+	// the target is the demo Express API (no admin user).
+	globalSetup: './directus-setup.ts',
 	// Playwright will automatically pick up .env files in the project root.
 	// Ensure DX_EMAIL and DX_PASSWORD are set in the environment when running tests.
 	// Retry on flaky tests.
