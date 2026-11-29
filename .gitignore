@@ -1,6 +1,7 @@
-node_modules/
-dist/
-coverage/
+# Playwright artifacts
+test-results/
+playwright-report/
+playwright/.cache/
 
 # Yarn (node-modules linker; package cache is global, not repo-local)
 .yarn/
@@ -15,3 +16,16 @@ cspell.json
 
 # Local Directus secrets (see .env.example)
 .env
+
+node_modules/
+dist/
+coverage/
+
+# Test coverage and build artifacts
+playwright-report/
+playwright/.cache/
+
+# Environment files
+.env
+.env.local
+.env.*.local
