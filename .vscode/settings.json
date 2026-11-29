@@ -35,5 +35,6 @@
 		"slugified",
 		"unstub",
 		"wrongpass"
-	]
+	],
+	"python.terminal.useEnvFile": true
 }
