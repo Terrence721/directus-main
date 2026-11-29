@@ -9,23 +9,6 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      directus:
-        image: directus/directus:11
-        ports:
-          - 8056:8055
-        env:
-          MODE: production
-          DATABASE_CLIENT: sqlite3
-          DATABASE_FILENAME: /directus-main/data/directus.db
-          CACHE_AUTOLOAD: 'false'
-          DEFAULT_CACHE_TTL: 1
-          SETUP_FIRST_RUN: 'false'
-        options: >-
-          --health-cmd "curl -f http://localhost:8056/server/info || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       DX_API_BASE_URL: http://localhost:8056
     steps:
@@ -38,17 +21,27 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      - name: Generate ephemeral Directus secrets
+        run: |
+          # docker-compose.yml substitutes KEY/SECRET from .env (gitignored).
+          # The test database is disposable per run, so generate fresh random
+          # values instead of committing any credentials. Docker Compose
+          # auto-loads .env from the project directory for both up and down.
+          printf 'KEY=%s\nSECRET=%s\n' \
+            "$(openssl rand -base64 32)" \
+            "$(openssl rand -base64 16)" > .env
+
       - name: Start Directus
         run: docker compose -f docker-compose.yml up -d
 
       - name: Wait for Directus to be ready
         run: |
-          for i in {1..30}; do
+          for i in {1..45}; do
             if curl -f http://localhost:8056/server/info > /dev/null 2>&1; then
               echo "Directus is ready"
               exit 0
             fi
-            echo "Waiting for Directus... ($i/30)"
+            echo "Waiting for Directus... ($i/45)"
             sleep 2
           done
           echo "Directus failed to start"
