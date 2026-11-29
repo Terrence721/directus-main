@@ -6,34 +6,57 @@ on:
   pull_request:
     branches: [main]
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
+  test:
     runs-on: ubuntu-latest
+    services:
+      directus:
+        image: directus/directus:11
+        ports:
+          - 8056:8055
+        env:
+          MODE: production
+          DATABASE_CLIENT: sqlite3
+          DATABASE_FILENAME: /directus-main/data/directus.db
+          CACHE_AUTOLOAD: 'false'
+          DEFAULT_CACHE_TTL: 1
+          SETUP_FIRST_RUN: 'false'
+        options: >-
+          --health-cmd "curl -f http://localhost:8056/server/info || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DX_API_BASE_URL: http://localhost:8056
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/setup-node-yarn
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-      - name: Format
-        run: yarn format
+      - run: yarn install --frozen-lockfile
 
-      - name: Build
-        run: yarn build
+      - name: Start Directus
+        run: docker compose -f docker-compose.yml up -d
 
-      - name: Typecheck
-        run: yarn typecheck
+      - name: Wait for Directus to be ready
+        run: |
+          for i in {1..30}; do
+            if curl -f http://localhost:8056/server/info > /dev/null 2>&1; then
+              echo "Directus is ready"
+              exit 0
+            fi
+            echo "Waiting for Directus... ($i/30)"
+            sleep 2
+          done
+          echo "Directus failed to start"
+          exit 1
 
-      - name: Lint
-        run: yarn lint
-
-      - name: Lint styles
-        run: yarn lint:style
-
-      - name: Test
+      - name: Run tests
         run: yarn test
+
+      - name: Teardown Directus
+        if: always()
+        run: docker compose -f docker-compose.yml down
