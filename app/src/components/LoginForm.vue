@@ -50,17 +50,20 @@ form {
 	gap: 1rem;
 	inline-size: 100%;
 	max-inline-size: 24rem;
-	padding: 2rem;
-	background: var(--paper-2);
+	padding: 1.75rem;
+	text-align: start;
+	background: var(--paper);
 	border: 1px solid var(--rule);
-	border-radius: 0.5rem;
+	border-radius: 0.625rem;
+	box-shadow: 0 4px 24px rgb(11 14 20 / 6%);
 }
 
 label {
 	display: flex;
 	flex-direction: column;
 	gap: 0.375rem;
-	font-size: 0.875rem;
+	font-size: 0.75rem;
+	font-weight: 600;
 	color: var(--ink-soft);
 }
 

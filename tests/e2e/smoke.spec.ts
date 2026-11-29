@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('smoke: login page loads and shows login form', async ({ page }) => {
-	// Navigate to the login page
-	await page.goto('/login');
+	// Navigate to the hash-routed login page
+	await page.goto('#/login');
 
 	// Verify the page loads (title is "Directus" from index.html)
 	await expect(page).toHaveTitle('Directus');
