@@ -1,24 +1,46 @@
-/* Same paper/ink palette as portfolio.html, for visual consistency across this repo's live pages. */
+/* Directus v11-inspired design tokens. Every view consumes these tokens, so
+ * re-theming the whole app (light/dark) happens here, in one place.
+ *
+ * Light is the default; dark applies when <html data-theme="dark"> is set
+ * (App.vue sets it on mount / toggle), or when the OS prefers dark and the
+ * app hasn't explicitly pinned a theme yet.
+ */
 :root {
-	--paper: #ede9df;
-	--paper-2: #e2ddd0;
-	--ink: #1c2333;
-	--ink-soft: #4b5567;
-	--rule: #c7c0ac;
-	--accent: #2e6b52;
-	--accent-ink: #f2fff9;
+	--paper: #fff;
+	--paper-2: #f7f8f9;
+	--ink: #322b3e;
+	--ink-soft: #6f6b78;
+	--rule: #e3e2e6;
+	--accent: #563acc;
+	--accent-ink: #fff;
+	--accent-soft: #efecfb;
+	--sidebar: #0b0e14;
 	--font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
 }
 
+:root[data-theme='dark'] {
+	--paper: #141821;
+	--paper-2: #1d2230;
+	--ink: #e9ebf1;
+	--ink-soft: #9aa1b1;
+	--rule: #2a2f3d;
+	--accent: #8b7bff;
+	--accent-ink: #10121a;
+	--accent-soft: #262046;
+	--sidebar: #0b0e14;
+}
+
 @media (prefers-color-scheme: dark) {
-	:root {
-		--paper: #14181f;
-		--paper-2: #1b212b;
-		--ink: #e8e4d9;
-		--ink-soft: #a3aabb;
-		--rule: #303748;
-		--accent: #5fcf9f;
-		--accent-ink: #06251a;
+	:root:not([data-theme]) {
+		--paper: #141821;
+		--paper-2: #1d2230;
+		--ink: #e9ebf1;
+		--ink-soft: #9aa1b1;
+		--rule: #2a2f3d;
+		--accent: #8b7bff;
+		--accent-ink: #10121a;
+		--accent-soft: #262046;
+		--sidebar: #0b0e14;
 	}
 }
 
@@ -32,7 +54,7 @@ html {
 
 body {
 	margin: 0;
-	background: var(--paper);
+	background: var(--paper-2);
 	color: var(--ink);
 	font-family: var(--font-body);
 	line-height: 1.55;

@@ -47,14 +47,23 @@ async function handleLogout() {
 	<div class="layout" :class="{ 'layout--open': open }">
 		<!-- Sidebar -->
 		<aside class="sidebar">
-			<div class="sidebar__brand">{{ projectName || 'Admin' }}</div>
+			<div class="sidebar__brand">
+				<span class="sidebar__logo" aria-hidden="true">◆</span>
+				<span class="sidebar__wordmark">{{ projectName || 'Directus' }}</span>
+			</div>
 			<nav class="sidebar__nav">
-				<button class="nav-btn" @click="push('/')"><span class="nav-btn__icon">⌂</span> Home</button>
-				<button class="nav-btn" @click="push('/items')"><span class="nav-btn__icon">☰</span> Items</button>
+				<div class="sidebar__section">Content</div>
+				<button class="nav-btn" @click="push('/items')"><span class="nav-btn__icon">▤</span> Items</button>
+				<button class="nav-btn" @click="push('/files')"><span class="nav-btn__icon">▣</span> Files</button>
 				<button class="nav-btn" @click="push('/search')"><span class="nav-btn__icon">⌕</span> Search</button>
-				<button class="nav-btn" @click="push('/files')"><span class="nav-btn__icon">▲</span> Files</button>
+
+				<div class="sidebar__section">Manage</div>
 				<button class="nav-btn" @click="push('/users')"><span class="nav-btn__icon">👤</span> Users</button>
-				<button class="nav-btn" @click="push('/activity')"><span class="nav-btn__icon">📋</span> Activity</button>
+				<button class="nav-btn" @click="push('/activity')"><span class="nav-btn__icon">🔔</span> Activity</button>
+				<button class="nav-btn" @click="push('/settings')"><span class="nav-btn__icon">⚙</span> Settings</button>
+
+				<div class="sidebar__section">General</div>
+				<button class="nav-btn" @click="push('/')"><span class="nav-btn__icon">⌂</span> Home</button>
 			</nav>
 			<div class="sidebar__footer">
 				<button class="logout-btn" @click="handleLogout">Log out</button>
@@ -68,7 +77,7 @@ async function handleLogout() {
 				<div class="header__spacer"></div>
 				<button class="theme-toggle" :aria-pressed="darkMode" @click="toggleDarkMode">
 					<span class="theme-toggle__icon">{{ darkMode ? '☀️' : '🌙' }}</span>
-					<span>{{ darkMode ? 'Light' : 'Dark' }}</span>
+					<span class="theme-toggle__label">{{ darkMode ? 'Light' : 'Dark' }}</span>
 				</button>
 			</header>
 			<main class="main">
@@ -88,10 +97,10 @@ async function handleLogout() {
 }
 
 .sidebar {
-	inline-size: 180px;
+	inline-size: 240px;
 	flex-shrink: 0;
-	background: var(--ink);
-	color: var(--paper);
+	background: var(--sidebar);
+	color: #c7cad4;
 	display: flex;
 	flex-direction: column;
 	position: fixed;
@@ -102,26 +111,51 @@ async function handleLogout() {
 }
 
 .sidebar__brand {
-	padding: 1.25rem 1rem;
-	font-weight: 700;
-	font-size: 0.9375rem;
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	padding: 1rem 1.125rem;
+	font-weight: 600;
+	font-size: 1rem;
+	color: #fff;
 	border-block-end: 1px solid rgb(255 255 255 / 8%);
-	letter-spacing: 0.02em;
+	letter-spacing: 0.01em;
+}
+
+.sidebar__logo {
+	display: grid;
+	place-items: center;
+	inline-size: 1.75rem;
+	block-size: 1.75rem;
+	border-radius: 0.5rem;
+	background: var(--accent);
+	color: #fff;
+	font-size: 0.9375rem;
 }
 
 .sidebar__nav {
 	flex: 1;
-	padding: 0.5rem 0;
+	padding: 0.5rem 0.5rem;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	overflow-y: auto;
+}
+
+.sidebar__section {
+	padding: 0.75rem 0.625rem 0.25rem;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: rgb(255 255 255 / 38%);
 }
 
 .nav-btn {
 	display: flex;
 	align-items: center;
 	gap: 0.625rem;
-	padding: 0.625rem 1rem;
+	padding: 0.5rem 0.625rem;
 	background: none;
 	border: none;
 	color: inherit;
@@ -129,21 +163,24 @@ async function handleLogout() {
 	font-size: 0.875rem;
 	cursor: pointer;
 	text-align: start;
-	border-radius: 0;
+	border-radius: 0.375rem;
 	transition: background 0.15s;
 }
 
 .nav-btn:hover {
 	background: rgb(255 255 255 / 8%);
+	color: #fff;
 }
 
 .nav-btn__icon {
+	inline-size: 1.125rem;
+	text-align: center;
 	font-size: 1rem;
-	opacity: 0.7;
+	opacity: 0.85;
 }
 
 .sidebar__footer {
-	padding: 1rem;
+	padding: 0.875rem;
 	border-block-start: 1px solid rgb(255 255 255 / 8%);
 }
 
@@ -168,15 +205,15 @@ async function handleLogout() {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
-	margin-inline-start: 180px;
-	inline-size: calc(100% - 180px);
+	margin-inline-start: 240px;
+	inline-size: calc(100% - 240px);
 }
 
 .header {
 	display: flex;
 	align-items: center;
-	padding: 0.75rem 1.25rem;
-	background: var(--paper-2);
+	padding: 0.5rem 1.25rem;
+	background: var(--paper);
 	border-block-end: 1px solid var(--rule);
 	gap: 1rem;
 	position: sticky;
@@ -198,10 +235,45 @@ async function handleLogout() {
 	flex: 1;
 }
 
+.theme-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.375rem 0.625rem;
+	background: var(--paper-2);
+	border: 1px solid var(--rule);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	border-radius: 999px;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.theme-toggle:hover {
+	background: var(--accent-soft);
+}
+
+.theme-toggle__icon {
+	font-size: 0.875rem;
+}
+
+.hydration-loading,
+.hydration-error {
+	margin: 2rem 0;
+	font-size: 0.875rem;
+	color: var(--ink-soft);
+}
+
+.hydration-error {
+	color: #b3261e;
+}
+
 .main {
 	flex: 1;
 	padding: 1.5rem;
 	overflow-y: auto;
+	background: var(--paper);
 }
 
 @media (width <= 768px) {
