@@ -13,10 +13,10 @@ describe('getInternalModules', () => {
 		expect(ids).toContain('search');
 	});
 
-	it('marks the activity module as hidden', () => {
+	it('marks the activity module as visible (not hidden)', () => {
 		const modules = getInternalModules();
 		const activity = modules.find((m) => m.id === 'activity');
-		expect(activity?.hidden).toBe(true);
+		expect(activity?.hidden).toBeUndefined();
 	});
 
 	it('preserves real field values of each discovered module', () => {

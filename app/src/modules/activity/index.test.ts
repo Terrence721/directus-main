@@ -14,7 +14,7 @@ vi.mock('./routes/collection.vue', () => ({
 describe('Activity Module', () => {
 	it('exports a module with correct properties', () => {
 		expect(ActivityModule.id).toBe('activity');
-		expect(ActivityModule.hidden).toBe(true);
+		expect(ActivityModule.hidden).toBeUndefined();
 		expect(ActivityModule.name).toBe('Activity');
 		expect(ActivityModule.icon).toBe('notifications');
 	});
