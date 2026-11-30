@@ -17,6 +17,7 @@ export {
 	normalizeUsers,
 	normalizeCurrentUser,
 	normalizeCollections,
+	friendlyCollectionLabel,
 	normalizeFiles,
 	normalizeFile,
 	normalizeFieldList,

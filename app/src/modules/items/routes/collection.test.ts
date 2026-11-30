@@ -161,7 +161,8 @@ describe('ItemsCollection', () => {
 		await wrapper.vm.$nextTick();
 		expect(wrapper.find('.items-sidebar__empty').exists()).toBe(true);
 		// Heading falls back to the raw collection name
-		expect(wrapper.find('h1').text()).toBe('demo_items');
+		// Heading falls back to the title-cased friendly label
+		expect(wrapper.find('h1').text()).toBe('Demo Items');
 	});
 
 	it('switches collections from the sidebar and marks the active item', async () => {

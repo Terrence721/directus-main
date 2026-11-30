@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch, onMounted } from 'vue';
-import { useItems, useCollections, useFields } from '@directus/composables';
+import { useItems, useCollections, useFields, friendlyCollectionLabel } from '@directus/composables';
 
 const { data: collections, loading: collectionsLoading, fetchCollections } = useCollections();
 onMounted(fetchCollections);
@@ -18,7 +18,9 @@ const itemsInstance = shallowRef<ReturnType<typeof useItems> | null>(null);
 
 // Pre-compute selected collection + its fields to avoid nested find() expressions in templates.
 const selectedCollection = computed(() => collections.value?.find((c) => c.collection === collectionName.value));
-const collectionLabel = computed(() => selectedCollection.value?.label ?? collectionName.value);
+const collectionLabel = computed(
+	() => selectedCollection.value?.label ?? friendlyCollectionLabel(collectionName.value),
+);
 
 // Auto-select a real collection if the default is not present in the loaded list.
 watch(

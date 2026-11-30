@@ -149,6 +149,18 @@ export interface NormalizedCollection {
 }
 
 /**
+ * Title-cases a table/collection name for display ("demo_items" → "Demo Items").
+ * Real Directus responses carry no friendly collection name, so this is the label fallback
+ * when neither `meta.display_template` (a plain one) nor a demo `label` is present.
+ */
+export function friendlyCollectionLabel(collection: string): string {
+	return collection
+		.replace(/[_-]+/g, ' ')
+		.replace(/\b\w/g, (ch) => ch.toUpperCase())
+		.trim();
+}
+
+/**
  * Normalizes `GET /collections` into the app's collection metadata.
  * Handles the demo shape (`fields:[{name,type}]`) and Directus' shape (`fields:[{field,type}], meta:{display_template}`).
  */
@@ -165,7 +177,13 @@ export function normalizeCollections(raw: unknown): NormalizedCollection[] {
 		});
 		const meta = (c.meta as AnyRecord) ?? {};
 		const collection = String(c.collection ?? '');
-		const label = (meta.display_template as string) || (c.label as string) || collection;
+		// display_template is only a usable label when it is a plain name; Directus frequently
+		// stores a mustache template there ("{{ title }}") that would otherwise render literally.
+		const displayTemplate = String(meta.display_template ?? '');
+		const label =
+			(displayTemplate && !displayTemplate.includes('{{') ? displayTemplate : '') ||
+			(c.label as string) ||
+			friendlyCollectionLabel(collection);
 		// The demo api/ reports sampleCount on the collection itself; a real Directus install has no
 		// notion of "samples", so 0 is the honest value there.
 		const sampleCount = typeof c.sampleCount === 'number' ? c.sampleCount : 0;
