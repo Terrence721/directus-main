@@ -4,6 +4,7 @@ export { useItems } from './useItems.js';
 export { useSearch } from './useSearch.js';
 export { useFileUpload } from './useFileUpload.js';
 export { useCollections } from './useCollections.js';
+export { useFields } from './useFields.js';
 export { useUsers } from './useUsers.js';
 export { useActivity } from './useActivity.js';
 export { resolveApiBaseUrl, authHeaders } from './useServer.js';
