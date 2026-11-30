@@ -18,6 +18,9 @@ function doSearch() {
 		page: page.value,
 		limit: 20,
 	});
+	// useSearch only auto-fetches on mount (its onMounted already fired with an empty query),
+	// so kick off the fetch explicitly now that we have a real query.
+	searchInstance.value?.refresh();
 }
 
 function clearSearch() {

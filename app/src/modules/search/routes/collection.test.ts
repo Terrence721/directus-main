@@ -169,6 +169,16 @@ describe('SearchCollection', () => {
 		expect(vm.query).toBe('test query');
 	});
 
+	it('triggers the search fetch when doSearch runs', async () => {
+		const wrapper = mount(SearchCollection);
+		const vm = wrapper.vm as unknown as { query: string; doSearch: () => void };
+		vm.query = 'test';
+		vm.doSearch();
+		await wrapper.vm.$nextTick();
+
+		expect(mockSearchResult.refresh).toHaveBeenCalledTimes(1);
+	});
+
 	it('clears search when clearSearch called', async () => {
 		const wrapper = await mountAndInit();
 		const vm = wrapper.vm as unknown as { clearSearch: () => void };
