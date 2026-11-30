@@ -1,6 +1,6 @@
 import { normalizeItemsList } from './apiCompat.js';
 import { authHeaders, resolveApiBaseUrl, useServer } from './useServer.js';
-import { onMounted, ref } from 'vue';
+import { getCurrentInstance, onMounted, ref } from 'vue';
 
 /**
  * Composable that fetches items from a collection via the server API.
@@ -211,9 +211,12 @@ export function useItems(
 		}
 	}
 
-	onMounted(() => {
-		fetchItems();
-	});
+	const instance = getCurrentInstance();
+	if (instance) {
+		onMounted(() => {
+			fetchItems();
+		});
+	}
 
 	return {
 		data,

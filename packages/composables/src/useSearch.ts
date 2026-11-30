@@ -1,5 +1,5 @@
 import { resolveApiBaseUrl, authHeaders } from './useServer.js';
-import { onMounted, ref } from 'vue';
+import { getCurrentInstance, onMounted, ref } from 'vue';
 
 /**
  * Composable that performs search across collections via the server API.
@@ -162,11 +162,14 @@ export function useSearch(
 		return refresh();
 	}
 
-	onMounted(() => {
-		if (query.trim()) {
-			fetchSearch();
-		}
-	});
+	const instance = getCurrentInstance();
+	if (instance) {
+		onMounted(() => {
+			if (query.trim()) {
+				fetchSearch();
+			}
+		});
+	}
 
 	return {
 		results,
