@@ -330,6 +330,28 @@ describe('ItemsCollection', () => {
 		expect(wrapper.find('.create-form').exists()).toBe(false);
 	});
 
+	it('shows the edit error when updateItem fails', async () => {
+		mockItemsState.data.value = [{ id: '1', title: 'Item 1' }];
+		mockItemsState.total.value = 1;
+		mockUpdateItem.mockImplementation(() => {
+			mockItemsState.error.value = new Error('Failed to update item: 403');
+			return Promise.resolve(null);
+		});
+
+		const ItemsCollection = await importItemsCollection();
+		const wrapper = mount(ItemsCollection);
+		await wrapper.vm.$nextTick();
+
+		await wrapper.find('.items-action-btn').trigger('click');
+		await wrapper.vm.$nextTick();
+		await wrapper.findAll('.create-form__body')[0].trigger('submit');
+		await wrapper.vm.$nextTick();
+
+		// The edit form stays open and surfaces the 403 message
+		expect(wrapper.find('.create-form').exists()).toBe(true);
+		expect(wrapper.find('.create-form__error').text()).toBe('Failed to update item: 403');
+	});
+
 	it('deletes an item on the last page and steps back a page', async () => {
 		const confirmSpy = vi.fn(() => true);
 		vi.stubGlobal('confirm', confirmSpy);
@@ -376,6 +398,29 @@ describe('ItemsCollection', () => {
 
 		expect(mockRefresh).toHaveBeenCalled();
 		expect(mockSetPage).not.toHaveBeenCalled();
+	});
+
+	it('shows a delete error banner when deleteItem fails', async () => {
+		mockItemsState.data.value = [{ id: '1', title: 'One' }];
+		mockItemsState.total.value = 1;
+		// Set the composable-level error at delete time (not before mount) so the table renders.
+		mockDeleteItem.mockImplementation(() => {
+			mockItemsState.error.value = new Error('Failed to delete item: 403');
+			return Promise.resolve(false);
+		});
+
+		const confirmSpy = vi.fn(() => true);
+		vi.stubGlobal('confirm', confirmSpy);
+
+		const ItemsCollection = await importItemsCollection();
+		const wrapper = mount(ItemsCollection);
+		await wrapper.vm.$nextTick();
+
+		await wrapper.find('.items-action-btn--delete').trigger('click');
+		await wrapper.vm.$nextTick();
+
+		expect(mockDeleteItem).toHaveBeenCalledWith('1');
+		expect(wrapper.find('.items-error--banner').text()).toContain('Failed to delete item: 403');
 	});
 
 	it('does nothing when the user declines the delete confirmation', async () => {

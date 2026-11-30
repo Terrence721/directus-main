@@ -112,6 +112,9 @@ const editingItemId = ref<string | null>(null);
 const editingForm = ref<Record<string, unknown>>({});
 const editingError = ref<Error | null>(null);
 
+// Delete item state
+const deleteError = ref<Error | null>(null);
+
 function clearForm() {
 	creating.value = false;
 	creatingItem.value = false;
@@ -159,10 +162,13 @@ async function handleSaveEdit() {
 		cancelEdit();
 	} else {
 		creating.value = false;
+		const compError = itemsInstance.value?.error.value;
+		if (compError) editingError.value = compError;
 	}
 }
 
 async function handleDelete(id: string) {
+	deleteError.value = null;
 	if (!id || !confirm('Are you sure you want to delete this item?')) return;
 	const result = await itemsInstance.value?.deleteItem(id);
 	if (result && itemsInstance.value) {
@@ -176,6 +182,9 @@ async function handleDelete(id: string) {
 		} else {
 			await (inst.refresh as () => Promise<void>)();
 		}
+	} else {
+		const compError = itemsInstance.value?.error.value;
+		if (compError) deleteError.value = compError;
 	}
 }
 </script>
@@ -211,6 +220,10 @@ async function handleDelete(id: string) {
 			</div>
 
 			<div v-if="itemsLoading" class="items-loading">Loading...</div>
+			<div v-else-if="deleteError" class="items-error items-error--banner" role="alert">
+				<span>Delete failed: {{ deleteError.message }}</span>
+				<button class="items-error__dismiss" @click="deleteError = null">✕</button>
+			</div>
 			<div v-else-if="itemsError" class="items-error">{{ itemsError.message }}</div>
 			<div v-else-if="itemsData.length === 0" class="items-empty">No items found.</div>
 			<table v-else class="items-table">
@@ -401,6 +414,24 @@ async function handleDelete(id: string) {
 
 .items-error {
 	color: #b3261e;
+}
+
+.items-error--banner {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
+	border: 1px solid #fee2e2;
+	border-radius: 0.5rem;
+	margin-block-end: 1rem;
+}
+
+.items-error__dismiss {
+	background: none;
+	border: none;
+	font: inherit;
+	cursor: pointer;
+	color: var(--ink-soft);
 }
 
 .items-table {
