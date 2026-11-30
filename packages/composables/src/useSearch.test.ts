@@ -107,16 +107,7 @@ describe('useSearch', () => {
 	});
 
 	describe('fetchSearch', () => {
-		it('does nothing when server info is not available', async () => {
-			serverInfoRef.value = null;
-			const { refresh: fetchSearch } = useSearch('test');
-
-			await fetchSearch();
-
-			expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
-		});
-
-		it('does nothing when query is empty', async () => {
+		it('does not fetch when query is empty', async () => {
 			const { refresh: fetchSearch } = useSearch('');
 
 			await fetchSearch();

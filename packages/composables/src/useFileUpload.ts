@@ -1,5 +1,5 @@
 import { normalizeFile } from './apiCompat.js';
-import { authHeaders, resolveApiBaseUrl, useServer } from './useServer.js';
+import { authHeaders, resolveApiBaseUrl } from './useServer.js';
 import { ref } from 'vue';
 
 /**
@@ -25,19 +25,12 @@ export function useFileUpload(
 		filename?: string;
 	} = {},
 ) {
-	const server = useServer();
-
 	const progress = ref(0);
 	const error = ref<Error | null>(null);
 	const isUploading = ref(false);
 	const uploadedFile = ref<Record<string, unknown> | null>(null);
 
 	async function upload(file: File | FormData) {
-		if (!server.info.value) {
-			error.value = new Error('Server info not available');
-			return null;
-		}
-
 		if (isUploading.value) {
 			error.value = new Error('Upload already in progress');
 			return null;

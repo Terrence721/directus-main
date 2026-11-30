@@ -175,17 +175,27 @@ describe('useFileUpload', () => {
 			vi.restoreAllMocks();
 		});
 
-		it('returns null when server info is missing', async () => {
+		it('uploads via fallback baseUrl when server info is missing', async () => {
 			mockUseServer.mockReturnValue({
 				info: ref(null),
 			});
 
+			vi.mocked(globalThis.fetch).mockResolvedValue(
+				new Response(JSON.stringify({ data: { id: 'file-1' } }), {
+					status: 200,
+					statusText: 'OK',
+				}),
+			);
+
 			const result = useFileUpload();
 			const uploaded = await result.upload(new File(['test'], 'test.txt'));
 
-			expect(uploaded).toBeNull();
-			expect(result.error.value).toBeInstanceOf(Error);
-			expect(result.error.value?.message).toBe('Server info not available');
+			expect(uploaded).toEqual({ id: 'file-1' });
+			expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledWith(
+				expect.stringContaining('http://test-api.example.com'),
+				expect.anything(),
+			);
+			vi.restoreAllMocks();
 		});
 
 		it('returns null when upload already in progress', async () => {

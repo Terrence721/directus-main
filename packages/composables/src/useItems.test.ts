@@ -176,15 +176,20 @@ describe('useItems', () => {
 			vi.restoreAllMocks();
 		});
 
-		it('returns null when server info missing', async () => {
+		it('falls back to the default API URL when server info is missing', async () => {
 			mockUseServerStore.mockReturnValue({
 				info: ref(null),
 				setInfo: vi.fn(),
 			});
+			const fetchSpy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockResolvedValue(jsonResponse({ data: { id: 'new-1', title: 'New Post' } }));
 			const result = useItems('posts');
-			const created = await result.createItem({ title: 'X' });
-			expect(created).toBeNull();
-			expect(result.error.value?.message).toBe('Server info not available');
+			const created = await result.createItem({ title: 'New Post' });
+			expect(created).toEqual({ id: 'new-1', title: 'New Post' });
+			const [url] = vi.mocked(fetchSpy).mock.calls[0];
+			expect(url).toContain('localhost:8055');
+			vi.restoreAllMocks();
 		});
 	});
 
@@ -223,14 +228,17 @@ describe('useItems', () => {
 			vi.restoreAllMocks();
 		});
 
-		it('returns false when server info missing', async () => {
+		it('falls back to the default API URL when server info is missing', async () => {
 			mockUseServerStore.mockReturnValue({
 				info: ref(null),
 				setInfo: vi.fn(),
 			});
+			vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Connection refused'));
 			const result = useItems('posts');
 			const deleted = await result.deleteItem('1');
 			expect(deleted).toBe(false);
+			expect(result.error.value?.message).toBe('Connection refused');
+			vi.restoreAllMocks();
 		});
 	});
 });
