@@ -30,10 +30,12 @@
 		"icontains",
 		"longenough",
 		"newpass",
+		"provisionable",
 		"refetches",
 		"Signups",
 		"slugified",
 		"unstub",
+		"wordmark",
 		"wrongpass"
 	],
 	"python.terminal.useEnvFile": true

@@ -127,12 +127,12 @@ describe('normalizeCollections', () => {
 		expect(c[0].fields).toEqual([{ name: 'id', type: 'string' }]);
 	});
 
-	it('maps the Directus shape with meta.display_template', () => {
+	it('maps the Directus shape; a plain display_template wins over the friendly fallback', () => {
 		const c = normalizeCollections({
 			data: [
 				{
 					collection: 'directus_items',
-					meta: { display_template: '{{ title }}' },
+					meta: { display_template: 'Content Items' },
 					fields: [
 						{ field: 'id', type: 'uuid', meta: null },
 						{ field: 'title', type: 'text', meta: null },
@@ -142,12 +142,30 @@ describe('normalizeCollections', () => {
 			],
 		});
 		expect(c[0].collection).toBe('directus_items');
-		expect(c[0].label).toBe('{{ title }}');
+		expect(c[0].label).toBe('Content Items');
 		expect(c[0].fields).toEqual([
 			{ name: 'id', type: 'string' },
 			{ name: 'title', type: 'string' },
 			{ name: 'published', type: 'boolean' },
 		]);
+	});
+
+	it('ignores a mustache display_template and falls back to a friendly label', () => {
+		const c = normalizeCollections({
+			data: [
+				{
+					collection: 'directus_items',
+					meta: { display_template: '{{ title }}' },
+					fields: [{ field: 'id', type: 'uuid', meta: null }],
+				},
+			],
+		});
+		expect(c[0].label).toBe('Directus Items');
+	});
+
+	it('falls back to a title-cased friendly label when no label is available', () => {
+		const c = normalizeCollections({ data: [{ collection: 'demo_items' }] });
+		expect(c[0].label).toBe('Demo Items');
 	});
 
 	it('maps Directus numeric/datetime types', () => {
