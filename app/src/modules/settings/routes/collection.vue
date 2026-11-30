@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useAuth, resolveApiBaseUrl } from '@directus/composables';
+import { useAuth, resolveApiBaseUrl, normalizeCurrentUser } from '@directus/composables';
 import { useUserStore } from '@directus/stores';
 
 const { session } = useAuth();
@@ -13,7 +13,27 @@ const saving = ref(false);
 const success = ref(false);
 const error = ref<Error | null>(null);
 
-onMounted(() => {
+/**
+ * Load the current user's profile so Settings renders even when
+ * `userStore.user` hasn't been populated by a previous profile save.
+ */
+async function loadCurrentUser() {
+	if (!accessToken.value) return;
+	try {
+		const response = await fetch(`${resolveApiBaseUrl()}/users/me`, {
+			headers: { Authorization: `Bearer ${accessToken.value}` },
+		});
+		if (!response.ok) throw new Error(`Failed to load user (${response.status})`);
+		const result = await response.json();
+		userStore.setUser(normalizeCurrentUser(result));
+	} catch (err) {
+		// Don't crash settings page if user fetch fails; form stays empty.
+		console.warn('Failed to load current user profile:', err);
+	}
+}
+
+onMounted(async () => {
+	await loadCurrentUser();
 	if (currentUser.value) {
 		form.value = {
 			firstName: currentUser.value.firstName ?? '',
