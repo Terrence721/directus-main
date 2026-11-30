@@ -1,5 +1,5 @@
 import { normalizeItemsList } from './apiCompat.js';
-import { authHeaders, useServer } from './useServer.js';
+import { authHeaders, resolveApiBaseUrl, useServer } from './useServer.js';
 import { onMounted, ref } from 'vue';
 
 /**
@@ -19,8 +19,6 @@ import { onMounted, ref } from 'vue';
  *   sort: '-date_published'
  * });
  */
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8055';
-
 export function useItems(
 	collection: string,
 	options: {
@@ -44,7 +42,9 @@ export function useItems(
 	const filters = ref(options.filters ?? {});
 
 	async function fetchItems() {
-		if (!server.info.value) {
+		const serverInfo = server.info.value;
+		const baseUrl = serverInfo?.projectLogoUrl ?? resolveApiBaseUrl();
+		if (!baseUrl) {
 			error.value = new Error('Server info not available');
 			return;
 		}
@@ -71,8 +71,6 @@ export function useItems(
 				}
 			}
 
-			const serverInfo = server.info.value;
-			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const url = `${baseUrl}/items/${collection}?${params.toString()}`;
 			const auth = authHeaders();
 			const response = auth ? await fetch(url, { headers: auth }) : await fetch(url);
@@ -141,14 +139,13 @@ export function useItems(
 	 * @returns The created item, or null on error
 	 */
 	async function createItem(item: Record<string, unknown>) {
-		if (!server.info.value) {
+		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
+		if (!baseUrl) {
 			error.value = new Error('Server info not available');
 			return null;
 		}
 
 		try {
-			const serverInfo = server.info.value;
-			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', ...(authHeaders() ?? {}) },
@@ -175,14 +172,13 @@ export function useItems(
 	 * @returns The updated item, or null on error
 	 */
 	async function updateItem(itemId: string, updates: Record<string, unknown>) {
-		if (!server.info.value) {
+		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
+		if (!baseUrl) {
 			error.value = new Error('Server info not available');
 			return null;
 		}
 
 		try {
-			const serverInfo = server.info.value;
-			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {
 				method: 'PATCH',
 				headers: { 'Content-Type': 'application/json', ...(authHeaders() ?? {}) },
@@ -208,14 +204,13 @@ export function useItems(
 	 * @returns true if deleted, false on error
 	 */
 	async function deleteItem(itemId: string): Promise<boolean> {
-		if (!server.info.value) {
+		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
+		if (!baseUrl) {
 			error.value = new Error('Server info not available');
 			return false;
 		}
 
 		try {
-			const serverInfo = server.info.value;
-			const baseUrl = serverInfo.projectLogoUrl || BASE_URL;
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {
 				method: 'DELETE',
 				headers: authHeaders() ?? undefined,

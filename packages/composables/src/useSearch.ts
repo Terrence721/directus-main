@@ -1,4 +1,4 @@
-import { useServer, resolveApiBaseUrl, authHeaders } from './useServer.js';
+import { resolveApiBaseUrl, authHeaders } from './useServer.js';
 import { onMounted, ref } from 'vue';
 
 /**
@@ -33,8 +33,6 @@ export function useSearch(
 		sort?: string;
 	} = {},
 ) {
-	const server = useServer();
-
 	const results = ref<Array<Record<string, unknown>>>([]);
 	const loading = ref(false);
 	const error = ref<Error | null>(null);
@@ -76,11 +74,6 @@ export function useSearch(
 	}
 
 	async function fetchSearch() {
-		if (!server.info?.value) {
-			error.value = new Error('Server info not available');
-			return;
-		}
-
 		if (!query.trim()) {
 			results.value = [];
 			return;
