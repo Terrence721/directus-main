@@ -284,6 +284,36 @@ describe('ItemsCollection', () => {
 		expect(wrapper.find('.create-form').exists()).toBe(false);
 	});
 
+	it('shows the create error when createItem returns null', async () => {
+		mockCreateItem.mockImplementation(() => {
+			mockItemsState.error.value = new Error('Failed to create item: 403');
+			return Promise.resolve(null);
+		});
+
+		const ItemsCollection = await importItemsCollection();
+		const wrapper = mount(ItemsCollection);
+		await wrapper.vm.$nextTick();
+
+		// Open the create form
+		await wrapper.find('.items-header .btn').trigger('click');
+		await wrapper.vm.$nextTick();
+
+		// The second field input is 'title' (fields are ['id', 'title'])
+		await wrapper.findAll('.create-form__input')[1].setValue('Test');
+		await wrapper.findAll('.create-form__body')[0].trigger('submit');
+		await wrapper.vm.$nextTick();
+
+		// The composable error should surface in the create form error banner
+		expect(wrapper.find('.create-form__error').text()).toBe('Failed to create item: 403');
+		// Form stays open so the user can retry
+		expect(wrapper.find('.create-form').exists()).toBe(true);
+
+		// Cancel closes it
+		await wrapper.find('.create-form__cancel').trigger('click');
+		await wrapper.vm.$nextTick();
+		expect(wrapper.find('.create-form').exists()).toBe(false);
+	});
+
 	it('edits an item and saves changes', async () => {
 		mockItemsState.data.value = [{ id: '1', title: 'Item 1' }];
 		mockItemsState.total.value = 1;
