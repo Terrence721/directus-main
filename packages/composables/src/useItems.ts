@@ -44,10 +44,6 @@ export function useItems(
 	async function fetchItems() {
 		const serverInfo = server.info.value;
 		const baseUrl = serverInfo?.projectLogoUrl ?? resolveApiBaseUrl();
-		if (!baseUrl) {
-			error.value = new Error('Server info not available');
-			return;
-		}
 
 		loading.value = true;
 		error.value = null;
@@ -140,10 +136,6 @@ export function useItems(
 	 */
 	async function createItem(item: Record<string, unknown>) {
 		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
-		if (!baseUrl) {
-			error.value = new Error('Server info not available');
-			return null;
-		}
 
 		try {
 			const response = await fetch(`${baseUrl}/items/${collection}`, {
@@ -173,10 +165,6 @@ export function useItems(
 	 */
 	async function updateItem(itemId: string, updates: Record<string, unknown>) {
 		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
-		if (!baseUrl) {
-			error.value = new Error('Server info not available');
-			return null;
-		}
 
 		try {
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {
@@ -205,10 +193,6 @@ export function useItems(
 	 */
 	async function deleteItem(itemId: string): Promise<boolean> {
 		const baseUrl = server.info.value?.projectLogoUrl ?? resolveApiBaseUrl();
-		if (!baseUrl) {
-			error.value = new Error('Server info not available');
-			return false;
-		}
 
 		try {
 			const response = await fetch(`${baseUrl}/items/${collection}/${itemId}`, {

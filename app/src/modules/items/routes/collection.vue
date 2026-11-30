@@ -132,6 +132,9 @@ async function handleCreate() {
 		if (created) {
 			clearForm();
 			await itemRef.value?.refresh();
+		} else {
+			const compError = itemsInstance.value?.error.value;
+			if (compError) createError.value = compError;
 		}
 	} catch (error) {
 		createError.value = error instanceof Error ? error : new Error(String(error));
