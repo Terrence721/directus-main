@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch } from 'vue';
-import { useItems, useCollections } from '@directus/composables';
+import { ref, shallowRef, computed, watch, onMounted } from 'vue';
+import { useItems, useCollections, useFields } from '@directus/composables';
 
-const { data: collections, loading: collectionsLoading } = useCollections();
+const { data: collections, loading: collectionsLoading, fetchCollections } = useCollections();
+onMounted(fetchCollections);
 const collectionName = ref<string>('demo_items');
 const fields = ref<string[]>([]);
 const sortDirection = ref<'asc' | 'desc'>('asc');
@@ -19,14 +20,24 @@ const itemsInstance = shallowRef<ReturnType<typeof useItems> | null>(null);
 const selectedCollection = computed(() => collections.value?.find((c) => c.collection === collectionName.value));
 const collectionLabel = computed(() => selectedCollection.value?.label ?? collectionName.value);
 
+// Auto-select a real collection if the default is not present in the loaded list.
 watch(
 	collections,
 	(cols) => {
-		if (!itemsInstance.value && cols.length > 0) {
-			const first = cols[0];
-			collectionName.value = first.collection;
-			fields.value = first.fields.map((f) => f.name);
+		if (cols.length > 0 && !cols.some((c) => c.collection === collectionName.value)) {
+			collectionName.value = cols[0].collection;
 		}
+	},
+	{ immediate: true },
+);
+
+// Real Directus `/collections` responses carry no embedded field list, so resolve the active
+// collection's actual columns through useFields (a fresh watch re-fetches on collection change).
+const { data: fieldMeta } = useFields(collectionName);
+watch(
+	fieldMeta,
+	(fs: Array<{ name: string; type: string }>) => {
+		fields.value = fs.map((f) => f.name);
 	},
 	{ immediate: true },
 );

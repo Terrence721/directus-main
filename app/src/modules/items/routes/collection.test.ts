@@ -23,6 +23,13 @@ const mockCollections = ref([
 ]);
 const mockCollectionsLoading = ref(false);
 
+// Module-level ref driving the useFields mock (the items UI resolves columns through
+// useFields against a real Directus backend, whose /collections carries no field list).
+const mockFieldMeta = ref([
+	{ name: 'id', type: 'string' },
+	{ name: 'title', type: 'string' },
+]);
+
 // Module-level refs driving the useItems mock (refs re-evaluate the component's computeds on change)
 const mockItemsState = {
 	data: ref<Record<string, unknown>[]>([]),
@@ -63,6 +70,12 @@ vi.mock('@directus/composables', async () => {
 			fetchCollections: vi.fn(),
 			getCollection: vi.fn(),
 		}),
+		useFields: () => ({
+			data: mockFieldMeta,
+			loading: ref(false),
+			error: ref(null),
+			fetchFields: vi.fn(),
+		}),
 	};
 });
 
@@ -95,6 +108,10 @@ beforeEach(() => {
 		},
 	];
 	mockCollectionsLoading.value = false;
+	mockFieldMeta.value = [
+		{ name: 'id', type: 'string' },
+		{ name: 'title', type: 'string' },
+	];
 	mockItemsState.data.value = [];
 	mockItemsState.total.value = 0;
 	mockItemsState.loading.value = false;
