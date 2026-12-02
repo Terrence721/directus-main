@@ -22,7 +22,8 @@ services:
       SECRET: ${SECRET:?SECRET missing - copy .env.example to .env}
       MODE: production
       DATABASE_CLIENT: sqlite3
-      DATABASE_FILENAME: /directus-main/data/directus.db
+      DATABASE_FILENAME: /directus/database/database.sqlite
+      DB_FILENAME: /directus/database/database.sqlite
       ADMIN_EMAIL: admin@directus-main.dev
       ADMIN_PASSWORD: admin1234
       PUBLIC_REGISTRATION: 'true'
@@ -31,7 +32,7 @@ services:
       CACHE_AUTOLOAD: 'false'
       DEFAULT_CACHE_TTL: 1
     volumes:
-      - directus-data:/directus-main/data
+      - ./database:/directus/database
 
 volumes:
   directus-data:
